@@ -1,0 +1,151 @@
+if EUI_CLIENT_BLOCKED then return end
+local _, S = ...
+local E = EllesmereUI
+local white = "Interface\\Buttons\\WHITE8x8"
+local anchors = {
+    left = {"LEFT", "LEFT", 5, 0}, right = {"RIGHT", "RIGHT", -5, 0},
+    top = {"BOTTOM", "TOP", 0, 5}, bottom = {"TOP", "BOTTOM", 0, -5},
+    center = {"CENTER", "CENTER", 0, 0},
+}
+
+local function text(layer, bar, cfg, part, pos, verticalTimer)
+    local label = layer:CreateFontString(nil, "OVERLAY")
+    local style = S.ns._buffBarInternals
+    local size = cfg[part .. "Size"] or 11
+    if style and style.SetFont then
+        style.SetFont(label, size)
+    elseif E.ApplyModuleFont then
+        E.ApplyModuleFont(label, nil, size, "cdm")
+    else
+        label:SetFontObject(GameFontNormalSmall)
+    end
+    if style and style.SetTBBTextColor then
+        style.SetTBBTextColor(label, cfg, part)
+    else
+        label:SetTextColor(1, 1, 1, 0.9)
+    end
+    local point, anchor, x, y = unpack(anchors[pos] or anchors.center)
+    if verticalTimer and (pos == "left" or pos == "right") then
+        point, x = anchor == "LEFT" and "RIGHT" or "LEFT", -x
+    end
+    label:SetPoint(point, bar, anchor, x + (cfg[part .. "X"] or 0), y + (cfg[part .. "Y"] or 0))
+    label:SetJustifyH((point == "LEFT" or point == "RIGHT") and point or "CENTER")
+    return label
+end
+
+local function border(layer, cfg)
+    local size = cfg.borderSize or 0
+    if size <= 0 or (cfg.borderTexture and cfg.borderTexture ~= "" and cfg.borderTexture ~= "solid") then return end
+    local pixels = E.BorderPx and E.BorderPx(cfg.borderSizePx, size, "solid")
+    if pixels and E.PP and E.PP.mult then size = pixels * E.PP.mult end
+    for _, side in ipairs({"TOP", "BOTTOM", "LEFT", "RIGHT"}) do
+        local edge = layer:CreateTexture(nil, "ARTWORK")
+        if side == "TOP" or side == "BOTTOM" then
+            edge:SetPoint(side .. "LEFT", layer)
+            edge:SetPoint(side .. "RIGHT", layer)
+            edge:SetHeight(size)
+        else
+            edge:SetPoint("TOP" .. side, layer, "TOP" .. side, 0, -size)
+            edge:SetPoint("BOTTOM" .. side, layer, "BOTTOM" .. side, 0, size)
+            edge:SetWidth(size)
+        end
+        edge:SetColorTexture(cfg.borderR or 0, cfg.borderG or 0, cfg.borderB or 0, cfg.borderA or 1)
+    end
+end
+
+local function spark(bar, vertical, reverse, width, height)
+    local light = bar:CreateTexture(nil, "OVERLAY")
+    light:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\cast_spark.tga")
+    light:SetBlendMode("ADD")
+    light:SetSnapToPixelGrid(false)
+    light:SetTexelSnappingBias(0)
+    light:SetSize(vertical and width or 8, vertical and 8 or height)
+    if vertical then
+        light:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+        light:SetPoint("CENTER", bar:GetStatusBarTexture(), reverse and "BOTTOM" or "TOP")
+    else
+        light:SetPoint("CENTER", bar:GetStatusBarTexture(), reverse and "LEFT" or "RIGHT")
+    end
+end
+
+-- CDM also uses fill alpha to choose between a textured and a solid
+-- background. Keep initial paint and later colour edits on the same path.
+function S.paintBarColors(bar, bg, cfg)
+    local ns = S.ns
+    local style = ns._buffBarInternals
+    bar:SetStatusBarColor(cfg.fillR or (style and style._classR) or 1,
+        cfg.fillG or (style and style._classG) or 1, cfg.fillB or (style and style._classB) or 1, cfg.fillA or 1)
+    if ns.PaintTBBBackground then
+        ns.PaintTBBBackground(bg, cfg, false)
+    else
+        bg:SetColorTexture(cfg.bgR or 0, cfg.bgG or 0, cfg.bgB or 0, cfg.bgA or 0.4)
+    end
+end
+
+function S.barShowsTimer(cfg)
+    return cfg.showTimer ~= false and cfg.timerPosition ~= "none"
+end
+
+function S.makeBarArt(button, cfg, w, h)
+    local ns = S.ns
+    local bar = CreateFrame("StatusBar", nil, button)
+    local vertical = cfg.verticalOrientation == true
+    local reverse = cfg.reverseFill == true
+    local way = cfg.iconDisplay
+    local icon = (way == "left" or way == "right") and C_Spell.GetSpellTexture
+        and C_Spell.GetSpellTexture(cfg.spellID)
+    local inset = 0
+    if not E.IsSecret(icon) and (type(icon) == "number" or type(icon) == "string") then
+        inset = math.min(vertical and w or h, (vertical and h or w) - 1)
+        if inset > 0 then
+            local picture = button:CreateTexture(nil, "ARTWORK")
+            local point = way == "left" and "TOPLEFT" or (vertical and "BOTTOMLEFT" or "TOPRIGHT")
+            picture:SetPoint(point, button)
+            picture:SetSize(inset, inset)
+            picture:SetTexture(icon)
+            picture:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+        end
+    end
+    inset = math.max(0, inset)
+    local start, finish = way == "left" and inset or 0, way == "right" and inset or 0
+    bar:SetPoint("TOPLEFT", button, "TOPLEFT", vertical and 0 or start, vertical and -start or 0)
+    bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", vertical and 0 or -finish, vertical and finish or 0)
+    bar:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
+    bar:SetReverseFill(reverse)
+    local style = ns._buffBarInternals
+    local textures = ns.TBB_TEXTURES or (style and style.TBB_TEXTURES)
+    local texture = E.ResolveTexturePath and E.ResolveTexturePath(textures, cfg.texture or "none", white)
+    bar:SetStatusBarTexture(texture or white)
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(bar)
+    S.paintBarColors(bar, bg, cfg)
+    local fillW, fillH = vertical and w or w - inset, vertical and h - inset or h
+    if cfg.showSpark and not (cfg.stackBasedBar and cfg.stackThresholdMaxEnabled) then
+        spark(bar, vertical, reverse, fillW, fillH)
+    end
+    if ns.ApplyTBBTickMarks and cfg.stackThresholdMaxEnabled and type(cfg.stackThresholdTicks) == "string" then
+        ns.ApplyTBBTickMarks(bar, cfg, {}, vertical, bar, fillW, fillH)
+    end
+
+    local layer = CreateFrame("Frame", nil, button)
+    layer:SetAllPoints(button)
+    layer:SetFrameLevel(bar:GetFrameLevel() + 1)
+    border(layer, cfg)
+    local timer, stacks
+    if S.barShowsTimer(cfg) then
+        timer = text(layer, bar, cfg, "timer", cfg.timerPosition or "right", vertical)
+    end
+    if cfg.stacksPosition ~= "none" then stacks = text(layer, bar, cfg, "stacks", cfg.stacksPosition or "center") end
+    local namePos = cfg.namePosition or (cfg.showName == false and "none" or "left")
+    if not vertical and namePos ~= "none" then
+        local name = cfg.customName
+        if (not name or name == "") and C_Spell.GetSpellName then name = C_Spell.GetSpellName(cfg.spellID) end
+        if E.IsSecret(name) or type(name) ~= "string" then name = cfg.name or tostring(cfg.spellID) end
+        local label = text(layer, bar, cfg, "name", namePos)
+        label:SetText(name)
+        label:SetWordWrap(cfg.nameWrap == true)
+        label:SetMaxLines(cfg.nameWrap and 2 or 1)
+        label:SetWidth(math.max(1, cfg.nameWrap and (fillW - 12 - (timer and 50 or 0)) or fillW * 0.85))
+    end
+    return bar, timer, stacks, bg
+end

@@ -1,0 +1,250 @@
+if EUI_CLIENT_BLOCKED then return end
+local _, S = ...
+if S.failed then return end
+local choices = {target = true, player = true, default = true}
+local settings, database
+
+function S.initBars(db)
+    database = db
+    settings = type(db.bars) == "table" and db.bars or {}
+end
+
+function S.hasBarChoices()
+    return settings and next(settings) ~= nil
+end
+
+local function activeBars()
+    local ns = S.ns
+    if S.failed or not settings or not ns or not ns.GetTrackedBuffBars or not ns.TBBBarGroupID
+        or not ns.GetActiveProfileName or not ns.GetActiveSpecKey then return end
+    local profile, spec = ns.GetActiveProfileName(), ns.GetActiveSpecKey()
+    if type(profile) ~= "string" or profile == "" or type(spec) ~= "string" or spec == "" then return end
+    local tracked = ns.GetTrackedBuffBars()
+    if tracked and type(tracked.bars) == "table" then
+        return tracked.bars, profile, spec
+    end
+end
+
+local function profileChoices(profile, spec, create)
+    if create then database.bars = settings end
+    local profileSettings = settings[profile]
+    if type(profileSettings) ~= "table" then
+        if not create then return end
+        profileSettings = {}
+        settings[profile] = profileSettings
+    end
+    local specSettings = profileSettings[spec]
+    if type(specSettings) ~= "table" then
+        if not create then return end
+        specSettings = {}
+        profileSettings[spec] = specSettings
+    end
+    return specSettings
+end
+
+-- CDM has no saved bar ID. A unique configured spell per profile and spec
+-- stays identifiable when the same aura moves to another slot.
+local function duplicateSpell(bars, index, spellID)
+    for i, cfg in ipairs(bars) do
+        if i ~= index and S.valid(cfg.spellID) and cfg.spellID == spellID then return true end
+    end
+end
+
+local function hasSound(key)
+    return key and key ~= "" and key ~= "none"
+end
+
+local function unsupported(bars, index, cfg)
+    if cfg.trackType == "cooldown" then return "cooldown bar" end
+    if cfg.popularKey or cfg.glowBased or cfg.spellIDs then return "choose a single aura spell" end
+    if not S.valid(cfg.spellID) then return "assign a spell with a real aura" end
+    if cfg.enabled == false then return "disabled in CDM" end
+    if duplicateSpell(bars, index, cfg.spellID) then return "spell ID is used by multiple bars" end
+    if S.needsNativeTimer and S.needsNativeTimer(nil, cfg.spellID) then return "uses a native CDM timer" end
+    if hasSound(cfg.buffActiveSoundKey) or hasSound(cfg.buffLostSoundKey) then
+        return "turn off gain and loss sounds"
+    end
+    if cfg.stackThresholdEnabled then return "turn off stack threshold colors" end
+    if cfg.hideWhenInactive == false then return "enable Hide When Inactive" end
+    local vis = cfg.barVisibility
+    if (vis and vis ~= "always" and vis ~= "in_combat")
+        or (type(cfg.visibilityModes) == "table" and next(cfg.visibilityModes)) then
+        return "use Always or In Combat visibility"
+    end
+    local keys = EllesmereUI and EllesmereUI.VIS_OPT_KEYS
+    if keys then
+        for _, key in ipairs(keys) do
+            if cfg[key] then return "turn off additional visibility conditions" end
+        end
+    end
+end
+
+local function savedChoice(cfg, profile, spec)
+    if not S.valid(cfg.spellID) then return end
+    local specSettings = profileChoices(profile, spec)
+    local unit = specSettings and specSettings[cfg.spellID]
+    if unit == "target" or unit == "player" then return unit end
+end
+
+-- The page's SelectedTBB getter returns the actual config. Do not infer
+-- which spell is selected from a translated label or the group anchor.
+function S.barChoiceState(cfg)
+    if not cfg then return end
+    local bars, profile, spec = activeBars()
+    if not bars then return end
+    for index, bar in ipairs(bars) do
+        if bar == cfg then
+            return index, savedChoice(cfg, profile, spec), unsupported(bars, index, cfg), profile, spec
+        end
+    end
+end
+
+-- Both entry points revalidate at write time. Default stays available if
+-- changing the native configuration invalidated a previously saved choice.
+function S.setBarChoice(cfg, unit)
+    if InCombatLockdown() or not choices[unit] then return false end
+    local index, current, reason, profile, spec = S.barChoiceState(cfg)
+    if not index or not S.valid(cfg.spellID) or (unit ~= "default" and reason) then return false end
+    if unit == "default" then
+        if not current then return false end
+        local specSettings = profileChoices(profile, spec)
+        specSettings[cfg.spellID] = nil
+        if not next(specSettings) then settings[profile][spec] = nil end
+        if not next(settings[profile]) then settings[profile] = nil end
+        if not next(settings) then database.bars = nil end
+    else
+        profileChoices(profile, spec, true)[cfg.spellID] = unit
+    end
+    S.refreshBars()
+    if S.refreshBarMenu then S.refreshBarMenu() end
+    return true
+end
+
+function S.barCombatOnly(cfg)
+    return cfg.onlyInCombat or cfg.barVisibility == "in_combat"
+end
+
+-- Prioritize source choices while the user is setting up a group. Keep
+-- spell names and message formatting out of the layout path.
+local function groupConflict(bars, index, profile, spec, unit)
+    local cfg = bars[index]
+    local gid = S.ns.TBBBarGroupID(cfg)
+    if gid == 0 or cfg.enabled == false then return end
+    local combatOnly, mismatch = S.barCombatOnly(cfg)
+    for i, other in ipairs(bars) do
+        if i ~= index and other.enabled ~= false and S.ns.TBBBarGroupID(other) == gid then
+            local otherUnit = savedChoice(other, profile, spec)
+            if otherUnit ~= unit then return "source", i, otherUnit end
+            if unit and S.barCombatOnly(other) ~= combatOnly then mismatch = mismatch or i end
+        end
+    end
+    if mismatch then return "visibility", mismatch end
+end
+
+function S.barSource(cfg, index)
+    local bars, profile, spec = activeBars()
+    if not cfg or not index or not bars or bars[index] ~= cfg then return end
+    local unit = savedChoice(cfg, profile, spec)
+    if not unit then return end
+    local reason = unsupported(bars, index, cfg)
+    if reason then return nil, reason end
+    local conflict = groupConflict(bars, index, profile, spec, unit)
+    if conflict == "source" then return nil, "Group sources differ" end
+    if conflict then return nil, "Group visibility differs" end
+    return unit
+end
+
+local function spellLabel(cfg, index)
+    if not S.valid(cfg.spellID) then return index and ("Bar " .. index) or "(unassigned)" end
+    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(cfg.spellID)
+    local secret = (EllesmereUI and EllesmereUI.IsSecret) or issecretvalue
+    if (not secret or not secret(name)) and type(name) == "string" and name ~= "" then
+        if index then return name end
+        return "(" .. name .. ", " .. cfg.spellID .. ")"
+    end
+    if index then return "Bar " .. index end
+    return "(" .. cfg.spellID .. ")"
+end
+
+S.barSourceLabels = {default="CDM Default", target="Any Caster (Target)", player="Any Caster (Player)"}
+
+function S.barGuidance(cfg, index)
+    local bars, profile, spec = activeBars()
+    if not bars or bars[index] ~= cfg then return end
+    local unit = savedChoice(cfg, profile, spec)
+    local conflict, i, otherUnit = groupConflict(bars, index, profile, spec, unit)
+    if not conflict then return end
+    local other = bars[i]
+    local a, b = spellLabel(cfg, index), spellLabel(other, i)
+    local labels = S.barSourceLabels
+    if conflict == "source" then
+        if not unit then a, b, unit, otherUnit, i = b, a, otherUnit, unit, index end
+        local reason = unsupported(bars, i, bars[i])
+        if reason then
+            return "Group sharing paused. Check " .. b .. " before changing Track Aura From (" .. reason .. ")"
+        end
+        if not otherUnit then
+            return "Group sharing paused. To use the same source as " .. a .. ", set Track Aura From to "
+                .. labels[unit] .. " on " .. b
+        end
+        return "Group sharing paused. " .. a .. " uses " .. labels[unit] .. " and " .. b .. " uses "
+            .. labels[otherUnit] .. ". Set Track Aura From to the same source on both bars"
+    end
+    local first = S.barCombatOnly(cfg) and "In Combat" or "Always"
+    local second = S.barCombatOnly(other) and "In Combat" or "Always"
+    return "Group sharing paused. " .. a .. " uses " .. first .. " and " .. b .. " uses " .. second
+        .. ". To match visibility, set Track Aura From to CDM Default, change Visibility, then reselect "
+        .. labels[unit]
+end
+
+local function report(bars, index, cfg, profile, spec)
+    local unit = savedChoice(cfg, profile, spec)
+    local reason = unsupported(bars, index, cfg)
+    if not reason and unit then
+        reason = (S.barStatus and S.barStatus(index, cfg)) or "waiting for CDM"
+    end
+    S.say("Tracking Bar " .. index .. " " .. spellLabel(cfg) .. " - " .. (unit or "default")
+        .. " (" .. (reason or "CDM controls this bar") .. ").")
+end
+
+local function usage()
+    S.say("Use /cdmdebuffs bars or /cdmdebuffs bar INDEX target|player|default.")
+end
+
+function S.barCommand(arg)
+    arg = (arg or ""):lower():match("^%s*(.-)%s*$")
+    local command = arg:match("^(%S+)")
+    if command ~= "bar" and command ~= "bars" then return false end
+    local indexText, unit = arg:match("^bar%s+(%d+)%s+(%a+)$")
+    if arg ~= "bars" and not (indexText and choices[unit]) then
+        usage()
+        return true
+    end
+    if InCombatLockdown() then
+        S.say("Use Tracking Bar commands out of combat.")
+        return true
+    end
+    if S.failed then
+        S.say(S.failed)
+        return true
+    end
+    local bars, profile, spec = activeBars()
+    if not bars or not bars[1] then
+        S.say("No Tracking Bars are available in the active CDM profile.")
+        return true
+    end
+    if arg == "bars" then
+        for index, cfg in ipairs(bars) do report(bars, index, cfg, profile, spec) end
+        return true
+    end
+
+    local index = tonumber(indexText)
+    local cfg = index and bars[index]
+    if not cfg then
+        S.say("Tracking Bar index is out of range. Use /cdmdebuffs bars.")
+        return true
+    end
+    S.setBarChoice(cfg, unit)
+    report(bars, index, cfg, profile, spec)
+    return true
+end

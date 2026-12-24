@@ -1,6 +1,10 @@
 # Shared Debuffs for EllesmereUI CDM
 
-Shared Debuffs adds **Track Aura From** to [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)’s Cooldown Manager in World of Warcraft Forever. Choose **Any Caster** to see a debuff on your target or a buff on yourself even when another player casts it. You can turn this on for each spell individually.
+Track debuff timers and stacks on your target even when another player applies or refreshes the spell. You can also track buffs other players cast on you.
+
+Shared Debuffs adds **Track Aura From** to [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)’s Cooldown Manager in WoW Forever. Choose **Any Caster** for each spell you want to track this way on your CDM buff bars or Tracking Bars.
+
+![Two active Tracking Bars above CDM icons showing a debuff timer and four stacks](https://github.com/user-attachments/assets/6d1e45cf-dbc1-4a91-965d-713b852e39b1)
 
 ## Installation
 

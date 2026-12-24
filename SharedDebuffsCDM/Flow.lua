@@ -7,6 +7,7 @@ if S.failed then return end
 local E, ns, AK, AC = EllesmereUI, S.ns, S.AK, S.AC
 local valid, secret = S.valid, E.IsSecret
 local rows, masks, issues = {}, {}, {}
+local placementInfo = {}
 local generation = 0
 S.masking, S.flowIssues = masks, issues
 local groupKey = "aura"
@@ -91,6 +92,13 @@ end
 
 local function enable(g, on)
     if not g or g.on == on then return end
+    if g.timer then
+        if on and not g.source then return end
+        g.frame:SetShown(on)
+        g.on = on
+        if not on then g.source, g.expiry = nil, nil end
+        return
+    end
     -- Forever refreshes auras inside the setter. If that refresh fails
     -- after the toggle, retry must set the state explicitly.
     g.on = nil
@@ -164,11 +172,100 @@ local function filters(cell, sid, display, info)
     cell.sid, cell.display, cell.gen = sid, display, generation
 end
 
+-- CDM owns the linked timer. Its live viewer entry, not the companion
+-- helpful aura, supplies both the countdown and stack text. A plain
+-- AuraKit cell can occupy one slot in the same flow as all its neighbours.
+local function timerLeft(source, now)
+    local data = source.auraDataCached
+    if secret(data) or type(data) ~= "table" then return end
+    local left = ns.CDM_LinkedAuraLeft(source, now)
+    if not secret(left) and type(left) == "number" and left > 0 then
+        return left, data
+    end
+end
+
+local function canCentreTimer(source, bd)
+    if not AK.CreateStyledCell or not ns.CDM_LinkedAuraLeft or E._unlockActive
+        or (bd.minSizeIcons or 0) > 0 or (bd.growDirection or "CENTER") ~= "CENTER" then
+        return false
+    end
+    local ok, left = pcall(timerLeft, source, GetTime())
+    return ok and left ~= nil
+end
+
+local function paintTimer(g, now)
+    local source = g.source
+    if not source or not valid(source.cooldownID) or source.cooldownID ~= g.cd then return end
+    local shown = source:IsShown()
+    if secret(shown) or not shown then return end
+    local left, data = timerLeft(source, now)
+    if not left then return end
+    local d = g.timer
+    -- Secret application counts pass straight to the font string. Never
+    -- compare, store or format them, including on a change of stacks.
+    local count = data.applications
+    if secret(count) or (type(count) == "number" and count >= 2) then
+        d.stack:SetText(count)
+    else
+        d.stack:SetText("")
+    end
+    local seconds = math.floor(left)
+    if g.seconds ~= seconds then
+        d.duration:SetText(seconds)
+        g.seconds = seconds
+    end
+    local expiry = now + left
+    if not g.expiry or math.abs(expiry - g.expiry) > 0.02 then
+        local full = math.max(left, g.full)
+        d.cooldown:SetCooldown(expiry - full, full)
+        g.expiry = expiry
+    end
+    return true
+end
+
+local function bindTimer(cell, item, row)
+    local g = cell.draw
+    if not g then
+        local host = CreateFrame("Frame", nil, row.root, template)
+        host:Hide()
+        host:SetFrameLevel(row.root:GetFrameLevel()+5)
+        g = {frame=host, on=false}
+        local button, data = AK.CreateStyledCell(host, cell.style, S.initIcon)
+        button:SetAllPoints(host)
+        button:EnableMouse(false)
+        g.timer = data
+        -- Run only on visible timer cells. The cooldown widget animates
+        -- its own swipe between checks. Expiry retires this watcher too.
+        host:SetScript("OnUpdate", function()
+            if not g.source then return end
+            local now = GetTime()
+            if now < g.nextCheck then return end
+            g.nextCheck = now + 0.05
+            local ok, live = pcall(paintTimer, g, now)
+            if ok and live then return end
+            enable(g, false)
+            ns.QueueReanchor()
+        end)
+        cell.draw = g
+    end
+    g.frame:SetSize(row.w, row.h)
+    g.source, g.cd, g.full = item.source, item.cd, item.full
+    g.timer.icon:SetTexture(C_Spell.GetSpellTexture(item.display))
+    local now = GetTime()
+    g.nextCheck = now + 0.05
+    if not paintTimer(g, now) then
+        g.source = nil
+        return false
+    end
+    enable(g, true)
+    return true
+end
+
 local function addCell(row, item)
     local rule, sid, ss = item.rule, item.sid, item.ss
     local mine = item.personal
     local unit = item.unit or "player"
-    local id = item.token .. ":" .. unit .. (mine and ":own" or "")
+    local id = item.token .. ":" .. unit .. (item.source and ":timer" or mine and ":own" or "")
     if row.seen[id] then return false end
     row.seen[id] = true
     local cell = row.pool[id]
@@ -191,17 +288,22 @@ local function addCell(row, item)
         cell.stamp = stamp
     end
     cell.fixed, cell.rule = item.fixed, rule
-    if not cell.draw then
+    if item.source then
+        if not bindTimer(cell, item, row) then return end
+        row.hasTimer = true
+    elseif not cell.draw then
         cell.draw = makeGroup(row, cell, row.step, false)
     else
         syncGroup(cell.draw, cell, row.step, row.h)
     end
-    if row.align > 0 and not item.fixed then
-        local delta = row.align * row.step
+    -- Around a native run, grow the prefix left and the suffix right.
+    cell.shift = row.split and (#row.order < row.split and 1 or 0) or row.align
+    if cell.shift > 0 and not item.fixed then
+        local delta = cell.shift * row.step
         if not cell.guide then cell.guide = makeGroup(row, cell, delta, true)
         else syncGroup(cell.guide, cell, delta, row.h) end
     end
-    idleArt(row, cell, bd, ss)
+    if not item.source then idleArt(row, cell, bd, ss) end
     S.syncGlows(cell, row.root, cell.draw.frame, item.cd, bd, ss, row.w, row.h)
     cell.live = true
     row.order[#row.order+1] = cell
@@ -225,15 +327,15 @@ local function arrange(row, hostile)
             end
         end
     end
-    local origin, offset = root, row.align * row.gap
+    local origin, offset = root, row.split and 0 or row.align * row.gap
     for _, cell in ipairs(order) do
         local allowed = cell.unit ~= "target" or hostile
         cell.allowed = allowed
         enable(cell.draw, allowed)
         cell.draw.frame:SetAlpha(allowed and 1 or 0)
-        if cell.fixed then offset = offset - row.align * row.step end
+        if cell.fixed then offset = offset - cell.shift * row.step end
         if cell.guide then
-            local use = row.align > 0 and not cell.fixed and allowed
+            local use = cell.shift > 0 and not cell.fixed and allowed
             enable(cell.guide, use)
             if use then
                 cell.guide.frame:SetPoint("TOPRIGHT",origin,"TOPLEFT",1,0)
@@ -244,7 +346,10 @@ local function arrange(row, hostile)
         end
     end
     local edge = "TOPLEFT"
-    for _, cell in ipairs(order) do
+    for index, cell in ipairs(order) do
+        if row.split and index == row.split + 1 then
+            origin, edge, offset = root, "TOPLEFT", row.span * row.step
+        end
         local f = cell.draw.frame
         f:SetPoint("TOPLEFT", origin, edge, offset, 0)
         if cell.fixed then
@@ -285,7 +390,7 @@ local function muteTail(row, on)
     end
 end
 
-local function place(row)
+local function place(row, keepCentre)
     local bar, bd, root = row.bar, row.bd, row.root
     local profile = ns.ECME.db and ns.ECME.db.profile
     if not row.active or not (profile and profile.cdmBars and profile.cdmBars.enabled)
@@ -295,9 +400,14 @@ local function place(row)
         return
     end
     local l, b, w, h, scale = S.proxyRect(bar, root, row.scale)
-    if not l then root:SetAlpha(0); return end
+    if not l then
+        -- The first rect during a timer resize can be unavailable. Keep the
+        -- existing centre only until the already scheduled placement check.
+        if not keepCentre then root:SetAlpha(0) end
+        return
+    end
     row.scale = scale
-    local x = l + row.align * w
+    local x = l + (row.split and row.before * row.step or row.align * w)
     local y = b + (h + row.h) / 2
     if row.x ~= x or row.y ~= y then
         root:ClearAllPoints()
@@ -328,6 +438,7 @@ local function release(key)
 end
 
 function S.stopFlow()
+    wipe(placementInfo)
     wipe(masks)
     wipe(issues)
     for key in pairs(rows) do release(key) end
@@ -387,9 +498,68 @@ local function clearPlan()
     end
 end
 
-local function describe(key, icons, sd)
-    local shared, custom = false, false
+-- Keep just the last identifiable spell, even after the row recovers.
+-- The IDs below are validated public IDs. Resolve the name only on request.
+local function blockedBySpell(key, id, why)
+    local last = S.lastLayoutBlocker or {}
+    last.bar, last.id, last.reason = S.barName(key), id, why
+    S.lastLayoutBlocker = last
+    return nil, why
+end
+
+-- CDM asks for visibility before it reports the completed layout. Check the
+-- base spell here too, since the displayed aura can have a different ID.
+-- Reuse that lookup only for this placement.
+function S.keepNativeTimer(cd, display, frame, bd)
+    -- A failed early lookup must not disable the bar's settings resolver.
+    -- Leave error handling to describe(), where fixed slots are available.
+    local ok, info = pcall(S.info, cd)
+    if not ok then info = nil end
+    placementInfo[cd] = info
+    return S.needsNativeTimer(info, display) and not canCentreTimer(frame, bd)
+end
+
+-- Leave only the span between the outermost timers in CDM's layout.
+-- Moving neighbouring personal icons back to CDM would cost another pass.
+local function nativeRun(key, bd, timer, custom)
+    if E._unlockActive or (bd.minSizeIcons or 0) > 0 then
+        return blockedBySpell(key, timer, "native self-debuff timer")
+    end
+    local first, last
+    for i, item in ipairs(plan) do
+        if item.timer then first, last = first or i, i end
+    end
     local pending = false
+    for i, item in ipairs(plan) do
+        local keep = i >= first and i <= last
+        if keep and not item.personal then return blockedBySpell(key, timer, "separated native timers") end
+        if item.cd and not item.ph and item.hidden == keep then pending = true end
+    end
+    return true, nil, pending, custom, first, last
+end
+
+-- When a second timer starts or ends, a personal icon between the two
+-- can still be on the previous side of the handoff. Draw around the
+-- native slots CDM actually kept until it confirms the new span.
+local function currentRun()
+    local first, last
+    for i, item in ipairs(plan) do
+        if item.timer and item.hidden then return end
+        if item.cd and not item.ph and not item.hidden then
+            first, last = first or i, i
+        end
+    end
+    if first then
+        for i=first,last do
+            if not plan[i].personal then return end
+        end
+    end
+    return first, last
+end
+
+local function describe(key, icons, sd, bd)
+    local shared, custom = false, false
+    local pending, timerID = false, nil
     local order = #icons > 0 and ns.cdmBarFrames[key]._cachedBuffOrder
     for _, icon in ipairs(icons) do
         local cd = icon.cooldownID
@@ -399,24 +569,35 @@ local function describe(key, icons, sd)
         end
         local fc = ns._ecmeFC[icon]
         local rule = S.entries[cd]
-        local info = S.info(cd)
+        local info = placementInfo[cd] or S.info(cd)
         local display = publicSpell(icon, cd, info) or (rule and rule.sid)
         if not valid(display) then return nil, "unresolved viewer entry" end
-        if S.needsNativeTimer(info, display) then return nil, "native self-debuff timer" end
+        local full = S.nativeTimerLength(info, display)
+        local nativeTimer = false
+        if full then
+            if rule or ph then return blockedBySpell(key, display, "native self-debuff timer") end
+            -- Never draw a second copy while the viewer still owns the slot.
+            nativeTimer = (masks[key] and not (fc and fc._missingActiveHidden))
+                or not canCentreTimer(icon, bd)
+            if nativeTimer then timerID = display end
+        end
         -- The viewer gives summon timers priority over auras. Check only for
         -- a public timer record, never its contents. hasAura alone is unreliable.
         if not ph then
             local timer = icon.totemData
-            if not secret(timer) and type(timer) == "table" then return nil, "native summon timer" end
+            if not secret(timer) and type(timer) == "table" then return blockedBySpell(key, display, "native summon timer") end
         end
-        local unit = rule and rule.unit or S.personalUnit(info, display)
-        if not unit then return nil, "personal friendly-target buff" end
+        local unit = full and "player" or (rule and rule.unit or S.personalUnit(info, display))
+        if not unit then return blockedBySpell(key, display, "personal friendly-target buff") end
         local sid = ph and display or S.viewerSettingsID(fc, display)
         local ss = S.resolve(icon,sid,sd,key)
         local mode = ss and ss.alwaysShow
-        if mode == "missing" then return nil, "Show When Missing" end
-        if fc and (fc._cdStateShiftHidden or fc._cdStateHidden) then return nil, "conditional visibility" end
-        if not ph and not (fc and fc._missingActiveHidden) then pending = true end
+        if mode == "missing" then return blockedBySpell(key, display, "Show When Missing") end
+        if fc and (fc._cdStateShiftHidden or fc._cdStateHidden) then
+            return blockedBySpell(key, display, "conditional visibility")
+        end
+        local hidden = not not (fc and fc._missingActiveHidden)
+        if not ph and not hidden then pending = true end
         local fixed = mode == "on" or (ph and not rule)
         if rule and not fixed then shared = true end
         local token = "c" .. cd
@@ -430,6 +611,10 @@ local function describe(key, icons, sd)
         end
         local item = planItem(#plan + 1, token, display, pos or (50000 + #plan), ss)
         item.cd = cd
+        if full and not nativeTimer then
+            item.source, item.full, fixed = icon, full, true
+        end
+        item.timer, item.hidden = nativeTimer, hidden
         if rule then item.sid = rule.sid end
         item.info, item.personal, item.unit = info, not rule, unit
         item.rule, item.fixed, item.ph = rule, fixed, ph and icon
@@ -445,7 +630,7 @@ local function describe(key, icons, sd)
         for _, sid in ipairs(sd.assignedSpells) do
             if valid(sid) and sd.customSpellIDs[sid] then
                 if sd.spellDurations and (sd.spellDurations[sid] or 0) > 0 then
-                    return nil, "cast timer"
+                    return blockedBySpell(key, sid, "cast timer")
                 end
                 if not AC.bars or not AC.Anchor then return nil, "custom aura API" end
                 local token = "s" .. sid
@@ -463,10 +648,11 @@ local function describe(key, icons, sd)
         end
     end
     if not shared then return nil, "Always Show" end
+    if timerID then return nativeRun(key, bd, timerID, custom) end
     return true, nil, pending, custom
 end
 
-local function prepare(row, bd, bar, custom)
+local function prepare(row, bd, bar, custom, first, last, pending)
     row.restyle, row.baseStyle = nil, nil
     row.bar, row.bd, row.custom = bar, bd, custom
     row.growth, row.size, row.spacing = bd.growDirection, bd.iconSize, bd.spacing
@@ -492,11 +678,35 @@ local function prepare(row, bd, bar, custom)
     local parts = row.parts
     wipe(parts)
     parts[1], parts[2], parts[3], parts[4], parts[5] = row.align, row.w, row.h, row.gap, generation
-    for _, item in ipairs(plan) do
-        local cell = addCell(row, item)
-        if not cell then return false end
-        parts[#parts+1] = cell.style .. (cell.fixed and "=" or "+")
-        if item.ph then row.ph[#row.ph+1] = item.ph end
+    row.split, row.before, row.span, row.hasTimer = first and first-1, 0, 0, false
+    local slots = 0
+    for i, item in ipairs(plan) do
+        if first and i >= first and i <= last and (pending or item.ph or not item.hidden) then
+            row.span = row.span + 1
+            slots = slots + 1
+        else
+            local cell = addCell(row, item)
+            if not cell then return false end
+            parts[#parts+1] = cell.style .. (cell.fixed and "=" or "+")
+            if item.ph then
+                row.ph[#row.ph+1] = item.ph
+                slots = slots + 1
+                if first and i < first then row.before = row.before + 1 end
+            end
+        end
+    end
+    -- CDM drops masked live icons but retains placeholder slots. Verify
+    -- its public layout width before using that slot count as an offset.
+    if first then parts[#parts+1] = first .. ":" .. row.span end
+    if first and not pending then
+        local width = bar._acLiveW
+        if secret(width) or type(width) ~= "number"
+            or math.abs(width - (slots * row.step - row.gap)) > 0.01 then
+            -- Releasing a mask changes the measured width. Bound retries
+            -- just like a failed visibility confirmation to avoid a loop.
+            fallback(row.key, "Could not confirm the native timer layout.", true)
+            return false
+        end
     end
     for id, cell in pairs(row.pool) do
         if not row.seen[id] then park(cell) end
@@ -510,14 +720,7 @@ local function prepare(row, bd, bar, custom)
     return true
 end
 
-local function commit(row)
-    -- Only touch placeholders allocated by EllesmereUI. The viewer handles
-    -- its own icons using its built-in missing-state presentation.
-    for _, ph in ipairs(row.ph) do
-        S.hidePlaceholder(ph)
-    end
-    row.pending, row.active = nil, true
-    place(row)
+local function markPacked(row)
     for _, cell in ipairs(row.order) do
         if cell.rule then
             cell.rule.packed = row.key
@@ -525,6 +728,18 @@ local function commit(row)
                 .. (cell.fixed and " (Always Show)" or "")
         end
     end
+end
+
+local function commit(row, keepCentre)
+    -- Only touch placeholders allocated by EllesmereUI. The viewer handles
+    -- its own icons using its built-in missing-state presentation.
+    for _, ph in ipairs(row.ph) do
+        S.hidePlaceholder(ph)
+    end
+    row.pending, row.active = nil, true
+    if row.split or row.hasTimer then S.watchNativeTimers() end
+    place(row, keepCentre)
+    markPacked(row)
     issues[row.key] = nil
 end
 
@@ -554,8 +769,14 @@ function S.yieldBar(key)
     if not masked then ns.QueueReanchor() end
 end
 
--- Build the complete replacement before asking CDM to hide anything.
--- On the confirmation pass CDM must have hidden every native icon.
+local function nextMask(row, first, last)
+    if not first then return true end
+    row.keep = row.keep or {}
+    wipe(row.keep)
+    for i=first,last do row.keep[plan[i].cd] = true end
+    return row.keep
+end
+
 local function collectBar(key, icons, bd, bar, sd)
     local issue = issues[key]
     if issue then
@@ -570,22 +791,38 @@ local function collectBar(key, icons, bd, bar, sd)
     end
     local why = reason(bd)
     if why then return why end
-    local ready, reasonText, pending, custom = describe(key, icons, sd)
+    local ready, reasonText, pending, custom, first, last = describe(key, icons, sd, bd)
     if not ready then return reasonText end
     local row = rows[key] or createRow(key)
-    if pending and row.pending then
+    -- The timer can start or expire between the two CDM passes. Allow
+    -- one confirmation of the new mask, never an open-ended retry.
+    local previous = masks[key]
+    local changedMode = (first ~= nil) ~= (type(previous) == "table")
+    if pending and row.pending and (not changedMode or row.pending >= 2) then
         fallback(key, "CDM did not confirm icon visibility.", true)
         return "layout paused"
     end
-    if not prepare(row, bd, bar, custom) then return "unresolved layout" end
-    masks[key] = true
-    if pending then
-        row.pending, row.active = true, false
+    local left, right
+    if pending and row.active and not row.pending and (first or type(previous) == "table") then
+        left, right = currentRun()
+    end
+    local stable = row.active and row.x and row.bar == bar and row.bd == bd and not row.split
+        and row.align == 0.5 and row.size == bd.iconSize and row.spacing == bd.spacing
+    local hadTimer = row.hasTimer
+    if not prepare(row, bd, bar, custom, left or first, right or last, pending and not left) then
+        return "unresolved layout"
+    end
+    masks[key] = nextMask(row, first, last)
+    if not pending or left then
+        commit(row, stable and not row.split and row.align == 0.5 and hadTimer ~= row.hasTimer)
+    else
+        row.active = false
         row.root:SetAlpha(0)
         muteTail(row, false)
+    end
+    if pending then
+        row.pending = (row.pending or 0) + 1
         ns.QueueReanchor()
-    else
-        commit(row)
     end
     row.touched = true
 end
@@ -647,6 +884,7 @@ function S.collectFlow()
     for key, row in pairs(rows) do
         if not row.touched and (masks[key] or #row.order > 0) then release(key) end
     end
+    wipe(placementInfo)
 end
 
 local function placeActive(row)
@@ -692,11 +930,15 @@ function S.refreshFlow(force, hostile)
     forActive(refresh, force, hostile)
     S.refreshGlows(force, hostile)
 end
-function S.bumpFlow() generation = generation + 1 end
+function S.bumpFlow()
+    wipe(placementInfo)
+    generation = generation + 1
+end
 
 -- A parked cell can reuse its filters later. Mark it stale too, but only
 -- request a layout when the change affects a cell currently in the row.
 function S.invalidateFlowSpell(id)
+    wipe(placementInfo)
     local refresh = false
     for _, row in pairs(rows) do
         for _, cell in pairs(row.pool) do

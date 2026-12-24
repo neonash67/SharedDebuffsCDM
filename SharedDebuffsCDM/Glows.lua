@@ -16,12 +16,44 @@ local function warn(why)
     S.glowWarning = "Glow skipped. " .. why
 end
 
+local update
+local function syncSlot(g)
+    if not g.container or not g.suspended then return end
+    if InCombatLockdown() then
+        -- The same layer may be reassigned before combat ends. Read its
+        -- current owner state when the queue drains.
+        g.afterCombat = g.afterCombat or function() syncSlot(g) end
+        S.afterCombat.Defer(g, g.afterCombat)
+        return
+    end
+    local enable = live[g] == true
+    local slot = g.container
+    if type(slot.SetAuraSlotEnabled) ~= "function" then
+        return warn("Aura slot control unavailable.")
+    end
+    -- Forever refreshes after changing the flag. A failed refresh leaves
+    -- the flag uncertain, so never show this layer until a resume succeeds.
+    local ok, err = pcall(slot.SetAuraSlotEnabled, slot, "glow", enable)
+    if not ok then
+        S.recordError("Glow tracking", err)
+        return warn(drawError)
+    end
+    if enable and live[g] then
+        g.suspended = nil
+        update(g)
+    end
+end
+
 local function park(g)
-    if not live[g] and not g.failed then return end
+    if not live[g] and (not g.failed or g.suspended) then return end
     live[g] = nil
     if not next(live) then events:UnregisterAllEvents() end
     g.entry, g.show = nil, nil
     g.proxy:Hide()
+    if g.container then
+        g.suspended = true
+        syncSlot(g)
+    end
 end
 
 function S.parkGlows(owner)
@@ -31,7 +63,8 @@ function S.parkGlows(owner)
     end
 end
 
-local function fault(g)
+local function fault(g, err)
+    S.recordError("Glow display", err)
     if g then
         g.failed = true
         park(g)
@@ -125,9 +158,10 @@ local function passes(g)
     return true
 end
 
-local function update(g)
+update = function(g)
+    if g.suspended then return end
     local ok, on = pcall(passes, g)
-    if not ok then return fault(g) end
+    if not ok then return fault(g, on) end
     if g.show ~= on then
         g.show = on
         g.proxy:SetAlpha(on and 1 or 0)
@@ -151,11 +185,11 @@ function S.refreshGlows(force, hostile)
     for g in pairs(live) do
         if g.owner.unit == "target" and (force or g.hostile ~= hostile) then
             g.hostile = hostile
-            if g.container and hostile and not pcall(g.container.UpdateAllAuras, g.container) then
-                fault(g)
-            else
-                update(g)
+            local ok, err = true
+            if g.container and hostile and not g.suspended then
+                ok, err = pcall(g.container.UpdateAllAuras, g.container)
             end
+            if ok then update(g) else fault(g, err) end
         end
     end
 end
@@ -247,7 +281,8 @@ local function paint(button, d, style)
     if live[g] then update(g) end
 end
 local function apply(button, d, style)
-    if not pcall(paint, button, d, style) then fault(style.layer) end
+    local ok, err = pcall(paint, button, d, style)
+    if not ok then fault(style.layer, err) end
 end
 
 local function newLayer(owner, parent, anchor)
@@ -290,7 +325,7 @@ local function configure(g, style, mode, r, green, b, bd, w, h, fmt, idle)
     if g.idle ~= idle or g.fmt ~= fmt then
         if g.container then AK.ReleaseContainer(g.container); g.container = nil end
         if g.plain then g.plain:Hide() end
-        g.idle, g.fmt, g.ready = idle, fmt, false
+        g.idle, g.fmt, g.ready, g.suspended = idle, fmt, false, nil
     end
     if idle then
         -- Glow When Visible on a retained icon includes the inactive art.
@@ -352,17 +387,22 @@ local function sync(o, parent, anchor, entries, bd, ss, w, h)
         g.hostile = o.unit ~= "target" or S.enemy()
         local level = parent:GetFrameLevel()+12
         if level ~= g.level then g.proxy:SetFrameLevel(level); g.level = level end
-        if not pcall(configure, g, style, mode, r, green, b, not entry and bd, w, h, fmt, idle or false) then
-            return fault(g)
-        end
-        if g.failed then return end
+        local ok, err = pcall(configure, g, style, mode, r, green, b, not entry and bd, w, h, fmt, idle or false)
+        if not ok then return fault(g, err) end
+        -- The first paint can fail synchronously inside CreateContainer.
+        if g.failed then return park(g) end
         local fresh = not live[g]
         if not next(live) then
             events:RegisterEvent("PLAYER_REGEN_DISABLED")
             events:RegisterEvent("PLAYER_REGEN_ENABLED")
         end
         live[g] = true
-        update(g)
+        if g.suspended then
+            g.proxy:SetAlpha(0)
+            syncSlot(g)
+        else
+            update(g)
+        end
         if fresh and not g.failed then g.proxy:Show() end
     end
     local style = tonumber((ss and ss.buffGlow) or bd.buffGlowType) or 0
@@ -405,7 +445,9 @@ function S.syncGlows(owner, parent, anchor, cd, bd, ss, w, h)
     end
     if not entries and not owner.glows and (tonumber(bd.buffGlowType) or 0) <= 0
         and not (ss and (ss.buffGlow or ss.buffGlowStackEnabled or ss.glowWhenVisible)) then return end
-    if not pcall(sync, owner, parent, anchor, entries, bd, ss, w, h) then
+    local ok, err = pcall(sync, owner, parent, anchor, entries, bd, ss, w, h)
+    if not ok then
+        S.recordError("Glow settings", err)
         S.parkGlows(owner)
         warn("Unsupported glow settings.")
     end

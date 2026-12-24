@@ -1,13 +1,28 @@
-Shared Debuffs 1.0.0 | WoW Forever
+Shared Debuffs 1.0.1 | WoW Forever
 Shared Debuffs for EllesmereUI CDM
 
-Track a debuff on your current target even when another player applies
-or refreshes it. See the timer and stack count on your existing CDM
+Track debuffs on your target and buffs on yourself even when another
+player applies or refreshes them. See timers and stacks on existing CDM
 icons and Tracking Bars. WoW selects one matching aura. Shared Debuffs
 never adds together separate copies of a debuff.
 
 Requires EllesmereUI and EllesmereUICooldownManager. Tested offline
 with CDM 10.2.3 and WoW Forever interface 16001.
+
+CHANGES IN 1.0.1
+
+- Fixed gaps in CDM buff bars when a shared debuff expires or you switch
+  targets.
+- Fixed a brief flicker and a sideways shift on centred bars when timers
+  such as Reckless Swings appear or expire.
+- Improved tracking for Battle Shout, Prayer of Fortitude and Gift of
+  the Wild, plus linked spell variants on Tracking Bars.
+- Fixed glow cleanup and made Tracking Bar commands respect the lock
+  while editing spec overrides.
+
+If you already use Any Caster for one of those three group buffs and
+/cdmdebuffs lists it as a target effect, select Any Caster again for
+that spell.
 
 FIRST RELEASE - 1.0.0
 
@@ -20,15 +35,15 @@ FIRST RELEASE - 1.0.0
 INSTALL OR UPDATE
 
 1. Close WoW. Keep EllesmereUI and its Cooldown Manager installed.
-2. Extract SharedDebuffsCDM-1.0.0.zip into _forever_\Interface\AddOns.
+2. Extract SharedDebuffsCDM-1.0.1.zip into _forever_\Interface\AddOns.
    Check that SharedDebuffsCDM\SharedDebuffsCDM.toc is directly under
    AddOns. To upgrade, replace only the SharedDebuffsCDM folder.
    Leave your WTF folder intact to keep saved choices.
 3. Enable Shared Debuffs for EllesmereUI CDM at character selection.
    Configure sharing outside combat. Close CDM options to see live auras.
 
-Upgrading from 0.6.8a keeps your saved choices. To roll back, close WoW
-and replace the addon folder with the copy from SharedDebuffsCDM-0.6.8a.zip.
+Upgrading from 1.0.0 keeps your saved choices. To roll back, close WoW
+and replace the addon folder with the copy from SharedDebuffsCDM-1.0.0.zip.
 To uninstall, close WoW and remove only the SharedDebuffsCDM folder.
 
 If you used the old personal build that patched CDM, follow its Restore
@@ -43,7 +58,11 @@ returns control to CDM. Show When Missing pauses sharing on that icon.
 A custom spell needs the real aura ID, no manual
 timer and an eligible horizontal row. Use CDM Default to clear it.
 Existing supported Buff Glow, stack and Bar Glows rules apply to icons.
-The compact layout can fall back to fixed slots on unsupported rows.
+Icon choices are saved per character and carry across profiles and specs.
+Automatic layout can redraw the whole row to close gaps. Standard icons
+you leave on My Casts Only still track your own casts. Redrawn icons have
+no hover tooltips, so the mouse can pass through them. Unsupported rows
+can fall back to fixed slots.
 
   /cdmdebuffs         Show status
   /cdmdebuffs auto    Compact eligible icon rows and retry failed layouts
@@ -139,8 +158,8 @@ Manager are separate addons. Shared Debuffs uses artwork from your
 installed copy of EllesmereUI and the game.
 
 RankData.lua contains 738 spell IDs across 153 spell families and nine
-classes. We grouped the IDs and classified enemy effects using World of
-Warcraft Forever 1.60.1.71542 game data from Blizzard Entertainment,
+classes. We grouped the IDs and classified enemy effects and group buffs
+using World of Warcraft Forever 1.60.1.71542 data from Blizzard Entertainment,
 accessed through Wago Tools (https://wago.tools/). The addon works
 without connecting to Wago Tools.
 

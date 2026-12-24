@@ -38,10 +38,8 @@ local function locked()
 end
 
 local function blocked(ctx, choice)
-    if InCombatLockdown() then return "Change tracking outside combat." end
-    if E.SpecOverrides_EditSessionActive and E.SpecOverrides_EditSessionActive() then
-        return "Finish editing spec overrides before changing tracking."
-    end
+    local why = S.barEditBlock()
+    if why then return why end
     local unit, reason = state(ctx)
     if not unit then return "Reopen Tracking Bars to select the current bar." end
     if reason and (unit == "default" or (choice and choice ~= "default")) then
@@ -120,6 +118,7 @@ local function extend(original, W, parent, y, opts, right, ...)
     end
     current = nil
     local ok, ctx = pcall(prepare, opts)
+    if not ok then S.recordError("Tracking Bar options", ctx) end
     if not ok or not ctx then return original(W, parent, y, opts, right, ...) end
     current = ctx
     local options = {}
@@ -135,6 +134,7 @@ local function extend(original, W, parent, y, opts, right, ...)
         return row, height
     end
     local built, extraHeight = pcall(makeRow, ctx, W, parent, y - height)
+    if not built then S.recordError("Tracking Bar menu", extraHeight) end
     if not built or type(extraHeight) ~= "number" then
         current, S.barMenuWarning = nil, warning
         return row, height

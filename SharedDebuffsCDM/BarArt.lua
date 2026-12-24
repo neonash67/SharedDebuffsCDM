@@ -8,19 +8,26 @@ local anchors = {
     center = {"CENTER", "CENTER", 0, 0},
 }
 
+-- EUI's NewInternals raises on missing fields. Optional styling helpers
+-- must permit the local defaults when an EUI update removes a field.
+local function optional(key)
+    local style = S.ns._buffBarInternals
+    if type(style) == "table" then return rawget(style, key) end
+end
+
 local function text(layer, bar, cfg, part, pos, verticalTimer)
     local label = layer:CreateFontString(nil, "OVERLAY")
-    local style = S.ns._buffBarInternals
+    local setFont, setColor = optional("SetFont"), optional("SetTBBTextColor")
     local size = cfg[part .. "Size"] or 11
-    if style and style.SetFont then
-        style.SetFont(label, size)
+    if type(setFont) == "function" then
+        setFont(label, size)
     elseif E.ApplyModuleFont then
         E.ApplyModuleFont(label, nil, size, "cdm")
     else
         label:SetFontObject(GameFontNormalSmall)
     end
-    if style and style.SetTBBTextColor then
-        style.SetTBBTextColor(label, cfg, part)
+    if type(setColor) == "function" then
+        setColor(label, cfg, part)
     else
         label:SetTextColor(1, 1, 1, 0.9)
     end
@@ -72,9 +79,8 @@ end
 -- background. Keep initial paint and later colour edits on the same path.
 function S.paintBarColors(bar, bg, cfg)
     local ns = S.ns
-    local style = ns._buffBarInternals
-    bar:SetStatusBarColor(cfg.fillR or (style and style._classR) or 1,
-        cfg.fillG or (style and style._classG) or 1, cfg.fillB or (style and style._classB) or 1, cfg.fillA or 1)
+    bar:SetStatusBarColor(cfg.fillR or optional("_classR") or 1,
+        cfg.fillG or optional("_classG") or 1, cfg.fillB or optional("_classB") or 1, cfg.fillA or 1)
     if ns.PaintTBBBackground then
         ns.PaintTBBBackground(bg, cfg, false)
     else
@@ -112,8 +118,7 @@ function S.makeBarArt(button, cfg, w, h)
     bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", vertical and 0 or -finish, vertical and finish or 0)
     bar:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
     bar:SetReverseFill(reverse)
-    local style = ns._buffBarInternals
-    local textures = ns.TBB_TEXTURES or (style and style.TBB_TEXTURES)
+    local textures = ns.TBB_TEXTURES or optional("TBB_TEXTURES")
     local texture = E.ResolveTexturePath and E.ResolveTexturePath(textures, cfg.texture or "none", white)
     bar:SetStatusBarTexture(texture or white)
     local bg = bar:CreateTexture(nil, "BACKGROUND")

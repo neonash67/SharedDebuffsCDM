@@ -86,12 +86,16 @@ local function settings(original, frame, id, key)
         -- Respect the real setting even while leaving a masked row.
         if nativeMissing(bd, original) then return original end
         local cd = frame.cooldownID
-        if S.masking[key] and valid(cd) and not S.fixed and bd.barType == "buffs" then
+        local mask = S.masking[key]
+        if mask and valid(cd) and not S.fixed and bd.barType == "buffs" then
+            -- CDM retains the contiguous run containing its linked timers.
+            if mask ~= true and mask[cd] then return original end
             -- CDM consults this resolver for BOTH its live icons and the
             -- inactive viewer pool. Only shared entries need a placeholder.
             -- This is the public CDM routing flag, never an aura button.
             local ok, shown = pcall(frame.IsShown, frame)
             if ok and not secret(shown) and shown == true then
+                if not S.entries[cd] and S.keepNativeTimer(cd, id, frame, bd) then return original end
                 if not original then return hideNative end
                 return setmetatable({alwaysShow="missing", missingShowBelow=false}, {__index=original})
             end
@@ -215,6 +219,8 @@ function S.styleFor(bd, ss, barKey, width, height, stamp, row)
     style.applyExtra = apply
     style.sharedOutline = outline
     style.width, style.height, style.cdm.size = width, height, width
+    -- Pooled overlays can be hidden by alpha alone. A tooltip would
+    -- re-enable mouse motion over an invisible or displaced icon.
     style.cooldownReverse, style.noTooltips = reverse, true
     local c = style.cdm
     if mode then
@@ -577,8 +583,24 @@ local function overrideChanged(base)
     end
     if refresh then ns.QueueReanchor() end
 end
-events:SetScript("OnEvent", function(_, event, arg)
+-- A reused timer can show at the previous bar width before CDM's deferred
+-- viewer notification. Ask the same throttled queue to run on a repeat
+-- cast. Only listen once a compact row has actually hosted a native timer.
+local watchingTimers = false
+function S.watchNativeTimers()
+    if not watchingTimers then
+        events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+        watchingTimers = true
+    end
+end
+events:SetScript("OnEvent", function(self, event, arg, castGUID, spellID)
     if not running then return end
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if valid(spellID) and S.needsNativeTimer(nil, spellID) and next(S.masking) then
+            ns.QueueReanchor()
+        end
+        return
+    end
     if event == "COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED" then overrideChanged(arg); return end
     -- A viewer reload can change only the linked aura IDs, leaving both
     -- the displayed spell and the learned ranks unchanged.
@@ -621,6 +643,7 @@ function S.syncTracking()
     if not running then
         events:Hide()
         events:UnregisterAllEvents()
+        watchingTimers = false
         if wrapper and ns.ResolveSpellSettings == wrapper then ns.ResolveSpellSettings = S.resolve end
         wrapper = nil
         return

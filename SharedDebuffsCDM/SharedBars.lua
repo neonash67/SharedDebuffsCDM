@@ -128,7 +128,13 @@ local function updateTarget(members, hostile)
         local slot = slots[index]
         slot.proxy:SetAlpha(0)
         slot.blocked = not hostile
-        if hostile and not pcall(slot.container.UpdateAllAuras, slot.container) then ok = false end
+        if hostile then
+            local refreshed, err = pcall(slot.container.UpdateAllAuras, slot.container)
+            if not refreshed then
+                S.recordError("Tracking Bar target", err)
+                ok = false
+            end
+        end
     end
     return ok
 end
@@ -200,7 +206,9 @@ local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow,
         -- Forever initializes a batch of group buttons. Any failed binding
         -- invalidates the entire batch, even if later buttons would succeed.
         if slots[index] ~= slot or slot.bound == false then return end
-        slot.bound = pcall(bind, slot, button)
+        local ok, err = pcall(bind, slot, button)
+        slot.bound = ok
+        if not ok then S.recordError("Tracking Bar display", err) end
         if not slot.building then watcher:Show() end
     end
     if grow then
@@ -315,10 +323,38 @@ local function measure(index, anchor)
     return {bar=bar, x=x, y=y, w=w, h=h}
 end
 
-local function prepare(index, cfg, unit, grow, gap, rect, mode)
+local function viewerInfo(cfg)
+    local frame = ns.FindTBBChild(cfg)
+    if not frame or not S.valid(frame.cooldownID) then return end
+    if ns.CDM_LinkedAuraBarFull and ns.CDM_LinkedAuraBarFull(frame) then
+        return nil, nil, true
+    end
+    local info = S.info(frame.cooldownID)
+    local canonical = ns.GetCanonicalSpellIDForFrame and ns.GetCanonicalSpellIDForFrame(frame)
+    return info, canonical
+end
+
+local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
     local bar, x, y, w, h = rect.bar, rect.x, rect.y, rect.w, rect.h
     local proxy, slot = proxies[index], slots[index]
-    local ids,signature = S.filters(cfg.spellID,cfg.baseSpellID)
+    local ids, signature
+    if InCombatLockdown() then
+        -- Viewer identities can be restricted. Keep the last verified
+        -- filter until the combat-exit refresh can safely rebuild it.
+        signature = slot and slot.signature
+    else
+        local info, canonical
+        if claimed then
+            local ok, data, id, native = pcall(viewerInfo, cfg)
+            if native then return nil, "uses a native CDM timer" end
+            if ok then info, canonical = data, id
+            else S.recordError("Tracking Bar viewer", data) end
+        end
+        if S.needsNativeTimer(info, cfg.spellID) or (S.valid(canonical) and S.needsNativeTimer(nil, canonical)) then
+            return nil, "uses a native CDM timer"
+        end
+        ids, signature = S.filters(cfg.spellID, cfg.baseSpellID, info, canonical, claimed)
+    end
     if slot and (slot.bar ~= bar or slot.unit ~= unit or slot.w ~= w or slot.h ~= h
         or slot.flow ~= (grow ~= nil) or slot.signature ~= signature
         or (slot.interpolation ~= mode and not InCombatLockdown())
@@ -363,7 +399,7 @@ local function claim(slot)
     end
 end
 
-local function sync(members, bars)
+local function sync(members, bars, claimed)
     local first = members[1]
     local grow, gap, unit, combatOnly
     for _,index in ipairs(members) do
@@ -399,7 +435,7 @@ local function sync(members, bars)
     local mode = interpolation()
     local resuming, stale, relink, previousContainer
     for _,index in ipairs(members) do
-        local slot, why = prepare(index, bars[index], unit, grow, gap, rects[index], mode)
+        local slot, why = prepare(index, bars[index], unit, grow, gap, rects[index], mode, claimed)
         if not slot then return why end
         if slot.parked then resuming = true end
         if slot.error then stale = true end
@@ -455,6 +491,11 @@ local function onEvent(_, event)
         if next(pendingOpacity) then S.refreshBars() end
         return
     end
+    if event == "SPELLS_CHANGED" or event == "COOLDOWN_VIEWER_DATA_LOADED"
+        or event == "COOLDOWN_VIEWER_TABLE_HOTFIXED" or event == "COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED" then
+        if not InCombatLockdown() then watcher:Show() end
+        return
+    end
     if event == "PLAYER_ENTERING_WORLD" or event == "UI_SCALE_CHANGED" then
         S.refreshBars()
     end
@@ -473,7 +514,11 @@ local function onEvent(_, event)
             local force = event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_ENTERING_WORLD"
                 or (slot.error and event == "PLAYER_REGEN_ENABLED")
             if force or slot.blocked ~= not hostile then
-                if not pcall(refreshTarget, slot.members, hostile) then restore(slot.members, failed) end
+                local ok, err = pcall(refreshTarget, slot.members, hostile)
+                if not ok then
+                    S.recordError("Tracking Bar refresh", err)
+                    restore(slot.members, failed)
+                end
             end
         end
     end
@@ -511,6 +556,10 @@ local function listen()
     watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
     watcher:RegisterEvent("UI_SCALE_CHANGED")
     watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+    watcher:RegisterEvent("SPELLS_CHANGED")
+    watcher:RegisterEvent("COOLDOWN_VIEWER_DATA_LOADED")
+    watcher:RegisterEvent("COOLDOWN_VIEWER_TABLE_HOTFIXED")
+    watcher:RegisterEvent("COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED")
     watcher:RegisterUnitEvent("UNIT_FLAGS","target","player")
     watcher:RegisterUnitEvent("UNIT_FACTION","target","player")
     listening = true
@@ -528,6 +577,12 @@ local function shutdown()
         end
     end
     listening, preview = nil, nil
+end
+
+local function reserve(claimed, id)
+    if not S.valid(id) then return end
+    claimed[id] = true
+    if ns.CdmAddAuraID then ns.CdmAddAuraID(claimed, id) end
 end
 
 local function synchronize()
@@ -551,10 +606,20 @@ local function synchronize()
     local bars = store and store.bars or {}
     for index in pairs(slots) do if not bars[index] then release(index) end end
     local groups = {}
+    local claimed = not InCombatLockdown() and ns.FindTBBChild and {}
     for index,cfg in ipairs(bars) do
         if cfg.enabled == false then
             release(index)
         else
+            -- Reserve explicit spells even on native and multi-spell bars
+            -- before applying any inferred viewer links to shared bars.
+            if claimed and cfg.trackType ~= "cooldown" then
+                reserve(claimed, cfg.spellID)
+                reserve(claimed, cfg.baseSpellID)
+                if type(cfg.spellIDs) == "table" then
+                    for _, id in ipairs(cfg.spellIDs) do reserve(claimed, id) end
+                end
+            end
             local gid = ns.TBBBarGroupID(cfg)
             local key = gid == 0 and cfg or gid
             local members = groups[key] or {}
@@ -563,7 +628,8 @@ local function synchronize()
         end
     end
     for _,members in pairs(groups) do
-        local ok, reason, pending = pcall(sync, members, bars)
+        local ok, reason, pending = pcall(sync, members, bars, claimed)
+        if not ok then S.recordError("Tracking Bar group", reason) end
         if ok and reason == waitingPosition then
             waitForPosition(members, pending, previous)
         elseif not ok or reason then
@@ -585,7 +651,9 @@ function S.refreshBars(automatic)
         unavailable = "unsupported CDM or AuraKit version"
     end
     enabled = not S.failed and not unavailable and S.hasBarChoices()
-    if not pcall(synchronize) then
+    local ok, err = pcall(synchronize)
+    if not ok then
+        S.recordError("Tracking Bars", err)
         enabled, unavailable = false, failed
         shutdown()
     end

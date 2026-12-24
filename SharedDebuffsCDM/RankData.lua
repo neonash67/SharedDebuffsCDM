@@ -1,6 +1,6 @@
 if EUI_CLIENT_BLOCKED then return end
 -- Generated from Forever 1.60.1.71542 class spells with matching aura effects.
--- Supplements missing ranks only. No entry here enables sharing.
+-- Supplemental ranks and targeting hints. No entry here enables sharing.
 local _, S = ...
 local index = {}
 for _, ranks in ipairs({
@@ -84,7 +84,7 @@ for _, ranks in ipairs({
     {5171, 6774},
     {5211, 6798, 8983, enemy=true},
     {5215, 6783, 9913},
-    {5242, 6192, 6673, 11549, 11550, 11551, 25289},
+    {5242, 6192, 6673, 11549, 11550, 11551, 25289, raidBuff=true},
     {5484, 17928, enemy=true},
     {5570, 24974, 24975, 24976, 24977, enemy=true},
     {5740, 6219, 11677, 11678},
@@ -142,8 +142,8 @@ for _, ranks in ipairs({
     {20188, 20300, 20301, 20302, 20303, 21183, enemy=true},
     {20375, 20915, 20918, 20919, 20920},
     {20925, 20927, 20928, 1239570},
-    {21562, 21564},
-    {21849, 21850},
+    {21562, 21564, raidBuff=true},
+    {21849, 21850, raidBuff=true},
     {23881, 23892, 23893, 23894},
     {24118, 24119, 24120, 1299332, enemy=true},
     {25782, 25916},

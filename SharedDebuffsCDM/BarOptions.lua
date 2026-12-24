@@ -99,10 +99,19 @@ function S.barChoiceState(cfg)
     end
 end
 
+function S.barEditBlock()
+    if InCombatLockdown() then return "Change tracking outside combat." end
+    local editing = EllesmereUI.SpecOverrides_EditSessionActive
+    if type(editing) == "function" and editing() then
+        return "Finish editing spec overrides before changing tracking."
+    end
+end
+
 -- Both entry points revalidate at write time. Default stays available if
 -- changing the native configuration invalidated a previously saved choice.
 function S.setBarChoice(cfg, unit)
-    if InCombatLockdown() or not choices[unit] then return false end
+    local blocked = S.barEditBlock()
+    if blocked or not choices[unit] then return false, blocked end
     local index, current, reason, profile, spec = S.barChoiceState(cfg)
     if not index or not S.valid(cfg.spellID) or (unit ~= "default" and reason) then return false end
     if unit == "default" then
@@ -244,7 +253,11 @@ function S.barCommand(arg)
         S.say("Tracking Bar index is out of range. Use /cdmdebuffs bars.")
         return true
     end
-    S.setBarChoice(cfg, unit)
+    local _, blocked = S.setBarChoice(cfg, unit)
+    if blocked then
+        S.say(blocked)
+        return true
+    end
     report(bars, index, cfg, profile, spec)
     return true
 end

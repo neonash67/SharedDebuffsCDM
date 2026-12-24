@@ -13,6 +13,13 @@ local function say(msg)
     print("|cff0cd29fShared Debuffs|r " .. msg)
 end
 S.say = say
+-- Keep one session-only diagnostic. Never format a secret error or let
+-- control sequences from a dependency become clickable chat markup.
+function S.recordError(where, err)
+    if not E.IsSecret(err) and type(err) == "string" then
+        S.lastError = where .. " - " .. err:sub(1, 200):gsub("[%c|]", " ")
+    end
+end
 function S.barName(key)
     local bd = ns.barDataByKey[key]
     return bd and bd.name or key
@@ -46,10 +53,20 @@ local function report(arg)
     say(version .. "  /  CDM " .. cdmVersion .. "  /  " .. (S.failed or S.menu))
     if S.glowWarning then say(S.glowWarning) end
     if S.barMenuWarning then say(S.barMenuWarning) end
+    if S.lastError then say("Last error this session: " .. S.lastError) end
     if S.failed or not S.ready then return end
     say("Tracking Bars: /cdmdebuffs bars lists choices and status.")
     say(S.fixed and "Fixed slots. /cdmdebuffs auto to enable compact rows."
         or "Automatic layout. /cdmdebuffs fixed restores v2 spacing.")
+    local last = S.lastLayoutBlocker
+    if last then
+        local label = C_Spell.GetSpellName(last.id)
+        local spell = "ID " .. last.id
+        if not E.IsSecret(label) and type(label) == "string" and label ~= "" then
+            spell = label .. " (" .. spell .. ")"
+        end
+        say("Last spell to block automatic layout on " .. last.bar .. " - " .. spell .. ", " .. last.reason .. ".")
+    end
     for key, issue in pairs(S.flowIssues) do
         local retry = issue.retry == "waiting" and "One retry pending out of combat."
             or issue.retry == "trying" and "Waiting for an eligible layout." or "Use /cdmdebuffs auto to retry."
@@ -116,11 +133,16 @@ end
 local exactRanks = rankOf[7386]
 -- EUI_CDM_ForeverLinkedAura handles these harmful effects on the player.
 -- The normal player buff filter cannot reproduce their timers.
-local nativeTimers = {[12328]=true, [1329555]=true, [400574]=true}
-function S.needsNativeTimer(info, display)
+-- Full swipe lengths from CDM 10.2.3. CDM supplies the actual time left,
+-- including recasts where the reported duration is only the remainder.
+local nativeTimers = {[12328]=30, [1329555]=8, [400574]=18}
+function S.nativeTimerLength(info, display)
     return nativeTimers[display] or (info and (
         (valid(info.spellID) and nativeTimers[info.spellID]) or
         (valid(info.overrideSpellID) and nativeTimers[info.overrideSpellID])))
+end
+function S.needsNativeTimer(info, display)
+    return not not S.nativeTimerLength(info, display)
 end
 
 -- Compare two known public IDs using CDM's localized name and icon key.
@@ -142,10 +164,14 @@ end
 -- One classification for the picker and personal icons on a shared row.
 -- An unknown unit leaves the picker free to offer both choices.
 function S.unitOf(info, sid)
+    -- A raid-wide buff also lands on the caster. CDM can mark it as
+    -- non-self even though the icon should follow the player's copy.
+    local ranks = rankOf[sid]
+    if ranks and ranks.raidBuff then return "player" end
     if info and not secret(info.selfAura) and type(info.selfAura) == "boolean" then
         return info.selfAura and "player" or "target"
     end
-    if rankOf[sid] and rankOf[sid].enemy then return "target" end
+    if ranks and ranks.enemy then return "target" end
     if C_Spell.IsSpellHarmful then
         local harmful = C_Spell.IsSpellHarmful(sid)
         if not secret(harmful) and harmful then return "target" end
@@ -192,7 +218,18 @@ local function expand(ids, id)
     end
 end
 
-function S.filters(sid, display, info)
+local function viewerIDs(info, add)
+    if not info then return end
+    add(info.spellID)
+    add(info.overrideSpellID)
+    add(info.overrideTooltipSpellID)
+    local linked = info.linkedSpellIDs
+    if not secret(linked) and type(linked) == "table" then
+        for i = 1, #linked do add(linked[i]) end
+    end
+end
+
+function S.filters(sid, display, info, canonical, claimed)
     local ids = {}
     -- Only the selected spell can constrain the filter. A secondary
     -- link from a different entry must never replace the selection.
@@ -210,14 +247,23 @@ function S.filters(sid, display, info)
     end
     add(sid)
     add(display)
-    if info then
-        add(info.spellID)
-        add(info.overrideSpellID)
-        add(info.overrideTooltipSpellID)
-        local linked = info.linkedSpellIDs
-        if type(linked) == "table" and not secret(linked) then
-            for i = 1, #linked do add(linked[i]) end
+    if claimed then
+        -- Tracking Bars share a viewer entry across variants. Match CDM's
+        -- explicit links and base/override IDs without claiming a neighbour's
+        -- configured spell or deriving another rank family from a link.
+        local extra = {}
+        local function link(id)
+            if not valid(id) or claimed[id] then return end
+            extra[id] = true
+            if ns.CdmAddAuraID then ns.CdmAddAuraID(extra, id) end
         end
+        link(canonical)
+        viewerIDs(info, link)
+        for id in pairs(extra) do
+            if not claimed[id] then ids[id] = true end
+        end
+    else
+        viewerIDs(info, add)
     end
     for _, id in ipairs(seeds) do expand(ids, id) end
     local sorted = {}

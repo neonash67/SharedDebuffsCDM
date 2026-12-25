@@ -62,27 +62,27 @@ local function makeGroup(row, cell, advance, guide)
         -- This unpainted flow represents the amount by which the starting
         -- edge moves left. No script ever queries its size or the buttons.
         c:AddAuraGroup(groupKey, AK.Filter(unpack(filter)), {
-            candidateFilters={includeSpellIDs=cell.ids}, maxFrameCount=1,
+            candidateFilters={includeSpellIDs=cell.candidates}, maxFrameCount=1,
             initializeFrame=guideInit, layout=layout,
         })
     else
         c:SetFrameLevel(row.root:GetFrameLevel()+5)
         AK.AddGroupToContainer(c, {
             key=groupKey, filter=filter, maxFrameCount=1,
-            candidateFilters={includeSpellIDs=cell.ids}, layout=layout,
+            candidateFilters={includeSpellIDs=cell.candidates}, layout=layout,
             style=cell.style, extraInit=S.initIcon,
         })
     end
     AK.FinishContainer(c, cell.unit)
-    return {frame=c, sig=cell.sig, advance=advance, height=row.h, on=true}
+    return {frame=c, sig=cell.candidateSig, advance=advance, height=row.h, on=true}
 end
 
 local function syncGroup(g, cell, advance, height)
     local c = g.frame
-    if g.sig ~= cell.sig then
+    if g.sig ~= cell.candidateSig then
         g.sig = nil
-        c:SetAuraGroupCandidateFilters(groupKey, {includeSpellIDs=cell.ids})
-        g.sig = cell.sig
+        c:SetAuraGroupCandidateFilters(groupKey, {includeSpellIDs=cell.candidates})
+        g.sig = cell.candidateSig
     end
     if g.advance ~= advance or g.height ~= height then
         c:SetAuraGroupLayout(groupKey, {elementWidth=advance, elementHeight=height})
@@ -166,9 +166,9 @@ local function park(cell)
     enable(cell.guide, false)
 end
 
-local function filters(cell, sid, display, info)
-    if cell.gen == generation and cell.sid == sid and cell.display == display then return end
-    cell.ids, cell.sig = S.filters(sid, display, info)
+local function filters(cell, sid, display, info, member)
+    if cell.gen == generation and cell.sid == sid and cell.display == display and cell.member == member then return end
+    S.iconFilters(cell, member, sid, display, info)
     cell.sid, cell.display, cell.gen = sid, display, generation
 end
 
@@ -204,7 +204,7 @@ local function paintTimer(g, now)
     -- Secret application counts pass straight to the font string. Never
     -- compare, store or format them, including on a change of stacks.
     local count = data.applications
-    if secret(count) or (type(count) == "number" and count >= 2) then
+    if not g.noStacks and (secret(count) or (type(count) == "number" and count >= 2)) then
         d.stack:SetText(count)
     else
         d.stack:SetText("")
@@ -243,6 +243,7 @@ local function bindTimer(cell, item, row)
             g.nextCheck = now + 0.05
             local ok, live = pcall(paintTimer, g, now)
             if ok and live then return end
+            S.trace("timer_retired")
             enable(g, false)
             ns.QueueReanchor()
         end)
@@ -250,6 +251,9 @@ local function bindTimer(cell, item, row)
     end
     g.frame:SetSize(row.w, row.h)
     g.source, g.cd, g.full = item.source, item.cd, item.full
+    -- Death Wish's public spell and linked-effect IDs never use stacks.
+    -- Decide from configuration without inspecting its restricted count.
+    g.noStacks = item.display == 12328 or item.display == 1337225
     g.timer.icon:SetTexture(C_Spell.GetSpellTexture(item.display))
     local now = GetTime()
     g.nextCheck = now + 0.05
@@ -257,6 +261,7 @@ local function bindTimer(cell, item, row)
         g.source = nil
         return false
     end
+    S.trace(g.noStacks and "wish_hidden" or "stack_enabled")
     enable(g, true)
     return true
 end
@@ -280,7 +285,7 @@ local function addCell(row, item)
         row.pool[id] = cell
     end
     local bd = row.bd
-    filters(cell, sid, item.display, item.info)
+    filters(cell, sid, item.display, item.info, item.member)
     local style, stamp = S.styleFor(bd, ss, row.key, row.w, row.h, cell.stamp, row)
     if style then
         AK.styles[cell.style] = style
@@ -460,6 +465,7 @@ function S.retryFlow()
 end
 
 local function fallback(key, err, transient)
+    S.trace("layout_failure")
     local why = not secret(err) and type(err) == "string" and err or "layout unavailable"
     local issue = {message = "Fixed slots. " .. why}
     if transient and not issues[key] then
@@ -580,6 +586,7 @@ local function describe(key, icons, sd, bd)
             nativeTimer = (masks[key] and not (fc and fc._missingActiveHidden))
                 or not canCentreTimer(icon, bd)
             if nativeTimer then timerID = display end
+            if nativeTimer then S.trace("native_timer") end
         end
         -- The viewer gives summon timers priority over auras. Check only for
         -- a public timer record, never its contents. hasAura alone is unreliable.
@@ -616,6 +623,7 @@ local function describe(key, icons, sd, bd)
         end
         item.timer, item.hidden = nativeTimer, hidden
         if rule then item.sid = rule.sid end
+        if rule and rule.equivalent then item.member = S.iconPair(rule, key, sd) end
         item.info, item.personal, item.unit = info, not rule, unit
         item.rule, item.fixed, item.ph = rule, fixed, ph and icon
     end
@@ -641,6 +649,7 @@ local function describe(key, icons, sd, bd)
                 local rule = S.custom[sid]
                 if rule then
                     item.rule, item.unit = rule, rule.unit
+                    if rule.equivalent then item.member = S.iconPair(rule, key, sd) end
                     shared = true
                 end
                 custom = true
@@ -740,6 +749,7 @@ local function commit(row, keepCentre)
     if row.split or row.hasTimer then S.watchNativeTimers() end
     place(row, keepCentre)
     markPacked(row)
+    S.trace("layout_commit")
     issues[row.key] = nil
 end
 
@@ -828,6 +838,7 @@ local function collectBar(key, icons, bd, bar, sd)
 end
 
 local function noteFallback(key, icons, why, sd)
+    S.trace("layout_fallback")
     for _, icon in ipairs(icons) do
         local cd = icon.cooldownID
         local rule = valid(cd) and S.entries[cd]

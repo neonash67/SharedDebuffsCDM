@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- **Experimental** — Choose **Track Aura From → Any Caster + Equivalents** to follow either debuff in one buff bar icon or Tracking Bar. Supported pairs are Sunder Armor / Expose Armor, Thunder Clap / Hurricane’s enemy slow, Frostbolt / Cone of Cold, and Hamstring (rank 3 only) / Piercing Howl.
+- The timer, stacks, automatic name and icon follow the active debuff. Custom names and icon overrides stay as configured.
+- Fixed an unwanted stack count on the centred Death Wish timer.
+
+Existing choices stay unchanged. Equivalent tracking is opt-in and has been tested offline only. Before rolling back to 1.0.1, switch paired Tracking Bars to **Any Caster (Target)** in each affected profile and spec.
+
 ## 1.0.1
 
 - Fixed gaps in CDM buff bars when a shared debuff expires or you switch targets.

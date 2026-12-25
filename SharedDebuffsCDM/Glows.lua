@@ -300,6 +300,12 @@ end
 -- Bar Glows assignments have no inherited line or background settings.
 local noBarSettings = {}
 local function configure(g, style, mode, r, green, b, bd, w, h, fmt, idle)
+    -- A general visibility glow follows the displayed effect. Stack gates
+    -- and explicit Bar Glow triggers stay on the configured spell.
+    local o = g.owner
+    local display = not g.entry and not fmt
+    local ids = display and o.candidates or o.ids
+    local sig = display and o.candidateSig or o.sig
     bd = bd or noBarSettings
     local spec = g.spec
     if mode == "class" then
@@ -337,17 +343,16 @@ local function configure(g, style, mode, r, green, b, bd, w, h, fmt, idle)
         g.plain:Show()
         if dirty or not g.ready then draw(g, g.plain) end
     elseif not g.container then
-        local o = g.owner
         g.container = assert(AK.CreateContainer(g.proxy, o.unit, {
             point={"CENTER", g.proxy, "CENTER"},
-            slots={{key="glow", filter=o.filter, style=g.key, candidateFilters={includeSpellIDs=o.ids}}},
+            slots={{key="glow", filter=o.filter, style=g.key, candidateFilters={includeSpellIDs=ids}}},
         }))
-        g.sig = o.sig
+        g.sig = sig
     else
-        if g.sig ~= g.owner.sig then
+        if g.sig ~= sig then
             g.sig = nil
-            g.container:SetAuraSlotCandidateFilters("glow", {includeSpellIDs=g.owner.ids})
-            g.sig = g.owner.sig
+            g.container:SetAuraSlotCandidateFilters("glow", {includeSpellIDs=ids})
+            g.sig = sig
         end
         -- A pooled layer can now represent a different rule. Its previous
         -- color/style would be misleading until AuraKit can repaint it.

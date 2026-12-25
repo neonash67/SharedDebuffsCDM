@@ -69,7 +69,12 @@ local function release(index)
     if not slot then return end
     slots[index] = nil
     suspend(slot)
-    if slot.container then pcall(AK.ReleaseContainer, slot.container) end
+    if slot.container then
+        pcall(AK.ReleaseContainer, slot.container)
+        if slot.labels then
+            for i=1,2 do pcall(slot.container.SetAuraSlotEnabled, slot.container, "name" .. i, false) end
+        end
+    end
     -- The engine can retain the initializer of a retired container.
     -- Its identity check still works without retaining artwork or settings.
     wipe(slot)
@@ -130,6 +135,7 @@ local function updateTarget(members, hostile)
         slot.blocked = not hostile
         if hostile then
             local refreshed, err = pcall(slot.container.UpdateAllAuras, slot.container)
+            S.trace(refreshed and "bar_refresh" or "refresh_failed")
             if not refreshed then
                 S.recordError("Tracking Bar target", err)
                 ok = false
@@ -162,7 +168,7 @@ local function bind(slot, button)
     if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(false) end
     if slot.flow then button:SetSize(slot.w, slot.h) else button:SetAllPoints(slot.proxy) end
     local cfg = slot.cfg
-    local sb, timer, stacks, bg = S.makeBarArt(button, cfg, slot.w, slot.h)
+    local sb, timer, stacks, bg = S.makeBarArt(button, cfg, slot.w, slot.h, slot.member, slot.labels)
     local opts = {interpolation=slot.interpolation}
     if cfg.stackBasedBar and cfg.stackThresholdMaxEnabled then
         opts.minApplications = 0
@@ -194,9 +200,9 @@ local function rememberArt(slot, cfg)
     slot.gradientB, slot.gradientA = c and c.b, c and c.a
 end
 
-local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode)
+local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode, member)
     local slot = {bar=bar, proxy=proxy, cfg=cfg, unit=unit, w=w, h=h, signature=signature, building=true,
-        flow=grow ~= nil, combatOnly=S.barCombatOnly(cfg),
+        flow=grow ~= nil, combatOnly=S.barCombatOnly(cfg), member=member,
         interpolation=mode, snapshot={}, art={}}
     rememberArt(slot, cfg)
     slots[index] = slot
@@ -215,6 +221,7 @@ local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow,
         S.createBarFlow(slot, ids, init, grow, gap)
     else
         slot.container = AK.CreateContainerShell(proxy, {point={"CENTER", proxy, "CENTER"}})
+        if member then S.addBarNames(slot) end
         AK.AddSlotToContainer(slot.container, {
             key="shared", style=style, candidateFilters={includeSpellIDs=ids},
             filter={unit == "target" and "HARMFUL" or "HELPFUL"}, extraInit=init,
@@ -338,6 +345,7 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
     local bar, x, y, w, h = rect.bar, rect.x, rect.y, rect.w, rect.h
     local proxy, slot = proxies[index], slots[index]
     local ids, signature
+    local member = rect.member
     if InCombatLockdown() then
         -- Viewer identities can be restricted. Keep the last verified
         -- filter until the combat-exit refresh can safely rebuild it.
@@ -353,10 +361,14 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
         if S.needsNativeTimer(info, cfg.spellID) or (S.valid(canonical) and S.needsNativeTimer(nil, canonical)) then
             return nil, "uses a native CDM timer"
         end
-        ids, signature = S.filters(cfg.spellID, cfg.baseSpellID, info, canonical, claimed)
+        if member then
+            ids, signature = member.candidates, member.signature
+        else
+            ids, signature = S.filters(cfg.spellID, cfg.baseSpellID, info, canonical, claimed)
+        end
     end
     if slot and (slot.bar ~= bar or slot.unit ~= unit or slot.w ~= w or slot.h ~= h
-        or slot.flow ~= (grow ~= nil) or slot.signature ~= signature
+        or slot.flow ~= (grow ~= nil) or slot.signature ~= signature or slot.member ~= member
         or (slot.interpolation ~= mode and not InCombatLockdown())
         or proxy:GetFrameStrata() ~= bar:GetFrameStrata() or not reuseArt(slot,cfg)) then
         release(index)
@@ -373,7 +385,16 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
         proxy:SetSize(w,h)
         proxy:SetFrameStrata(bar:GetFrameStrata())
         proxy:SetFrameLevel(bar:GetFrameLevel() + 12)
-        slot = newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode)
+        -- A failed label registration can leave permanent engine frames.
+        -- Reuse the binding failure path and retry only on an explicit edit.
+        local ok, created = pcall(newSlot, index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode, member)
+        if not ok then
+            rejected[cfg] = true
+            S.recordError("Tracking Bar binding", created)
+            return nil, failed
+        end
+        slot = created
+        S.trace("bar_created")
     elseif slot.opacity and cfg.opacity == 0 and bar._opacityTarget == 0 then
         -- A deliberate zero looks just like our native mask.
         slot.opacity = 0
@@ -402,10 +423,15 @@ end
 local function sync(members, bars, claimed)
     local first = members[1]
     local grow, gap, unit, combatOnly
+    local equivalents
     for _,index in ipairs(members) do
         local cfg = bars[index]
-        local source, why = S.barSource(cfg, index)
+        local source, why, paired = S.barSource(cfg, index)
         if not source then return why or "CDM default until all enabled group members use the same source" end
+        if paired then
+            equivalents = equivalents or {}
+            equivalents[index] = assert(S.pairMember(cfg.spellID))
+        end
         if rejected[cfg] then return failed end
         if S.barShowsTimer(cfg) and type(AK.SetDurationTextSafe) ~= "function" then
             return "CDM default (AuraKit timer text API unavailable)"
@@ -429,6 +455,7 @@ local function sync(members, bars, claimed)
     for _,index in ipairs(members) do
         local rect, why, pending = measure(index, anchor)
         if not rect then return why, pending end
+        rect.member = equivalents and equivalents[index]
         rects[index] = rect
         anchor = anchor or rect.bar
     end

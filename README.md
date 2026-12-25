@@ -17,6 +17,17 @@ Install [Shared Debuffs on CurseForge](https://www.curseforge.com/wow/addons/sha
 
 See the [player guide](SharedDebuffsCDM/README.txt) for grouped bars, commands and troubleshooting.
 
+## Experimental equivalent debuffs
+
+Choose **Track Aura From → Any Caster + Equivalents** on a supported buff bar icon or Tracking Bar. One slot follows the active debuff on your enemy, including its timer and stacks. When Expose Armor replaces Sunder Armor, the slot switches to Expose Armor and clears the Sunder stacks.
+
+- Sunder Armor / Expose Armor
+- Thunder Clap / Hurricane’s enemy slow
+- Frostbolt / Cone of Cold
+- Hamstring (rank 3 only) / Piercing Howl
+
+This option starts off. Custom names and icon overrides stay as configured. Choose ordinary **Any Caster** to track one spell again. If you already track both spells separately, keep those slots or remove the second one before pairing.
+
 ## Reporting a problem
 
 Open a GitHub issue with your Shared Debuffs and EllesmereUI versions, the spell, whether you used an icon or a Tracking Bar, and what happened. Include the first Lua error if you saw one.

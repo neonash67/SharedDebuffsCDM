@@ -1,4 +1,4 @@
-Shared Debuffs 1.0.1 | WoW Forever
+Shared Debuffs 1.1.0 | WoW Forever
 Shared Debuffs for EllesmereUI CDM
 
 Track debuffs on your target and buffs on yourself even when another
@@ -8,6 +8,31 @@ never adds together separate copies of a debuff.
 
 Requires EllesmereUI and EllesmereUICooldownManager. Tested offline
 with CDM 10.2.3 and WoW Forever interface 16001.
+
+CHANGES IN 1.1.0
+
+- Added experimental Any Caster + Equivalents for four debuff pairs.
+  It starts off. Existing tracking choices stay the same.
+- Fixed an unwanted stack count on the centred Death Wish timer.
+
+EQUIVALENT DEBUFFS (EXPERIMENTAL)
+
+Choose Track Aura From > Any Caster + Equivalents on an icon or Tracking
+Bar to follow either debuff in one slot. This works in both directions.
+
+- Sunder Armor and Expose Armor
+- Thunder Clap and Hurricane (the slow on your enemy)
+- Frostbolt and Cone of Cold
+- Hamstring (rank 3 only) and Piercing Howl
+
+The active debuff supplies the timer and stacks. Automatic bar names and
+icons follow that debuff. Custom names and icon overrides stay as set.
+Spell-specific glow rules still refer to the spell you configured.
+Select ordinary Any Caster to go back to tracking a single ability.
+
+If the other spell has its own icon on the same row, the icons track
+separately. Another enabled aura Tracking Bar for the other spell blocks
+the paired choice. A paired bar can share a group with other Target bars.
 
 CHANGES IN 1.0.1
 
@@ -35,15 +60,18 @@ FIRST RELEASE - 1.0.0
 INSTALL OR UPDATE
 
 1. Close WoW. Keep EllesmereUI and its Cooldown Manager installed.
-2. Extract SharedDebuffsCDM-1.0.1.zip into _forever_\Interface\AddOns.
+2. Extract SharedDebuffsCDM-1.1.0.zip into _forever_\Interface\AddOns.
    Check that SharedDebuffsCDM\SharedDebuffsCDM.toc is directly under
    AddOns. To upgrade, replace only the SharedDebuffsCDM folder.
    Leave your WTF folder intact to keep saved choices.
 3. Enable Shared Debuffs for EllesmereUI CDM at character selection.
    Configure sharing outside combat. Close CDM options to see live auras.
 
-Upgrading from 1.0.0 keeps your saved choices. To roll back, close WoW
-and replace the addon folder with the copy from SharedDebuffsCDM-1.0.0.zip.
+Upgrading from 1.0.1 keeps your saved choices. Before rolling back, switch
+paired Tracking Bars to Any Caster (Target) in each profile and spec you
+changed. Otherwise those bars revert to CDM Default in 1.0.1. Paired icons
+track the configured spell only in 1.0.1. Close WoW and replace the
+addon folder with the copy from SharedDebuffsCDM-1.0.1.zip.
 To uninstall, close WoW and remove only the SharedDebuffsCDM folder.
 
 If you used the old personal build that patched CDM, follow its Restore
@@ -78,6 +106,7 @@ Display, directly below Visibility.
   CDM Default          Return control to EllesmereUI
   Any Caster (Target)  Show the matching debuff on your current enemy
   Any Caster (Player)  Show the matching buff on yourself
+  Any Caster + Equivalents  Follow a supported pair on the enemy
 
 Close options to see real auras. The options preview remains CDM's own.
 Opacity edits reuse the existing bar. Fill and background colours update
@@ -96,6 +125,7 @@ Commands are still available. Replace 1 with the current bar number.
 
   /cdmdebuffs bars           List numbers, sources and limitations
   /cdmdebuffs bar 1 target   Track a debuff on the current enemy
+  /cdmdebuffs bar 1 equivalent   Track a supported pair on the current enemy
   /cdmdebuffs bar 1 player   Track a buff on yourself
   /cdmdebuffs bar 1 default  Return the bar to CDM
 
@@ -112,8 +142,9 @@ GROUPED TRACKING BARS
 
 1. Group the bars in CDM as usual. Use matching dimensions, scale and
    visibility. Keep Hide When Inactive on for each enabled member.
-2. Select each enabled member separately and use the same Track Aura From
-   choice on each. Group settings do not have a source dropdown.
+2. Choose a source for each enabled member. Keep the group on one unit.
+   Any Caster (Target) and Any Caster + Equivalents can share a group.
+   Group settings do not have a source dropdown.
 3. Close options and run /cdmdebuffs bars. CDM can renumber bars when
    their order changes. Each member should report shared. CDM keeps
    control until all enabled members support sharing and use the same

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Shared Debuffs for EllesmereUI CDM
 ## Notes: Choose Track Aura From on a CDM buff icon or under Display on individual or grouped Tracking Bars. Sharing starts off. /cdmdebuffs for status.
-## Version: 1.0.1
+## Version: 1.1.0
 ## Dependencies: EllesmereUI, EllesmereUICooldownManager
 ## OptionalDeps: EllesmereUI_SharedDebuffs
 ## SavedVariablesPerCharacter: SharedDebuffsCDMDB

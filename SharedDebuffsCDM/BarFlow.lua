@@ -44,6 +44,7 @@ function S.createBarFlow(slot, ids, init, grow, gap)
     slot.container = container
     assert(container.SetFlowLayoutPadding and container.SetAuraGroupLayout, "Missing Forever group layout API")
     pad(container, horizontal)
+    if slot.member then S.addBarNames(slot) end
     AK.AddGroupToContainer(container, {
         key=key, style="SharedDebuffsCDM_Bar", extraInit=init, maxFrameCount=1,
         filter={slot.unit == "target" and "HARMFUL" or "HELPFUL"},

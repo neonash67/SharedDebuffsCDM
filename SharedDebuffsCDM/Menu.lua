@@ -59,6 +59,8 @@ local function extend(anchor, key, index, _, __, settingsOnly)
         if not valid(cd) then return end
         unit = S.unitOf(S.info(cd), sid)
     end
+    local member = S.pairMember(sid)
+    local paired = member and (unit ~= "player" or not member.ids[sid])
     local make, generation = E._Pool.CreateFrame, E._Pool.Gen
     local anchorGen = menu._anchorGen
     local height, H = menu:GetHeight(), 26
@@ -82,6 +84,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
         return row
     end
     local active = S.entries[cd]
+    local activeChoice = active and (active.equivalent and "equivalent" or active.unit)
     -- EUI can dress the same button for another spell while this menu is open.
     local function current()
         return not S.failed and menu:IsShown() and menu._anchorFrame == anchor
@@ -105,9 +108,10 @@ local function extend(anchor, key, index, _, __, settingsOnly)
             sub:SetFrameLevel(menu:GetFrameLevel() + 5)
             sub:SetClampedToScreen(true)
             sub:EnableMouse(true)
-            sub:SetSize(188, (unit and 2 or 3) * H + 8)
+            local width = paired and 212 or 188
+            sub:SetSize(width, ((unit and 2 or 3) + (paired and 1 or 0)) * H + 8)
             local right = main:GetRight()
-            if right and right + 192 > UIParent:GetWidth() then
+            if right and right + width + 4 > UIParent:GetWidth() then
                 sub:SetPoint("TOPRIGHT", main, "TOPLEFT", -2, 0)
             else
                 sub:SetPoint("TOPLEFT", main, "TOPRIGHT", 2, 0)
@@ -118,9 +122,16 @@ local function extend(anchor, key, index, _, __, settingsOnly)
             if E.MakeRoundedBorder then E.MakeRoundedBorder(sub,1,1,1,E.DD_BRD_A or .2,bg,nil,true) end
             local offset = 4
             local function option(caption, choice)
-                local chosen = (active and active.unit or nil) == choice
+                local chosen = activeChoice == choice
                 local row = button(sub, offset, caption, chosen)
                 offset = offset + H
+                if choice == "equivalent" and E.ShowWidgetTooltip and E.HideWidgetTooltip then
+                    local hint = S.equivalentHint(sid)
+                    if hint then
+                        row:SetScript("OnEnter", function(self) E.ShowWidgetTooltip(self, hint) end)
+                        row:SetScript("OnLeave", E.HideWidgetTooltip)
+                    end
+                end
                 if chosen then
                     local dot = row:CreateTexture(nil, "ARTWORK")
                     dot:SetSize(6,6)
@@ -151,6 +162,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                 option("Any Caster (Target)", "target")
                 option("Any Caster (Player)", "player")
             end
+            if paired then option(S.equivalentLabel, "equivalent") end
         end
         menu._openSub = sub
         sub:Show()

@@ -1,8 +1,14 @@
 if EUI_CLIENT_BLOCKED then return end
 local _, S = ...
 if S.failed then return end
-local choices = {target = true, player = true, default = true}
+local choices = {target = true, player = true, equivalent = true, default = true}
 local settings, database
+
+S.equivalentLabel = "Any Caster + Equivalents"
+
+local function sourceUnit(choice)
+    return choice == "equivalent" and "target" or choice
+end
 
 function S.initBars(db)
     database = db
@@ -54,7 +60,25 @@ local function hasSound(key)
     return key and key ~= "" and key ~= "none"
 end
 
-local function unsupported(bars, index, cfg)
+local function equivalentBlock(bars, index, spellID)
+    if not S.equivalent(spellID) then return "spell has no supported equivalent debuff" end
+    local function conflicts(id)
+        return S.pairConflict(spellID, id)
+    end
+    local reason = "equivalent debuff is tracked by another enabled bar"
+    for i, other in ipairs(bars) do
+        if i ~= index and other.enabled ~= false and other.trackType ~= "cooldown" then
+            if conflicts(other.spellID) or conflicts(other.baseSpellID) then return reason end
+            if type(other.spellIDs) == "table" and not EllesmereUI.IsSecret(other.spellIDs) then
+                for _, id in ipairs(other.spellIDs) do
+                    if conflicts(id) then return reason end
+                end
+            end
+        end
+    end
+end
+
+local function unsupported(bars, index, cfg, choice)
     if cfg.trackType == "cooldown" then return "cooldown bar" end
     if cfg.popularKey or cfg.glowBased or cfg.spellIDs then return "choose a single aura spell" end
     if not S.valid(cfg.spellID) then return "assign a spell with a real aura" end
@@ -77,24 +101,26 @@ local function unsupported(bars, index, cfg)
             if cfg[key] then return "turn off additional visibility conditions" end
         end
     end
+    if choice == "equivalent" then return equivalentBlock(bars, index, cfg.spellID) end
 end
 
 local function savedChoice(cfg, profile, spec)
     if not S.valid(cfg.spellID) then return end
     local specSettings = profileChoices(profile, spec)
     local unit = specSettings and specSettings[cfg.spellID]
-    if unit == "target" or unit == "player" then return unit end
+    if unit == "target" or unit == "player" or unit == "equivalent" then return unit end
 end
 
 -- The page's SelectedTBB getter returns the actual config. Do not infer
 -- which spell is selected from a translated label or the group anchor.
-function S.barChoiceState(cfg)
+function S.barChoiceState(cfg, choice)
     if not cfg then return end
     local bars, profile, spec = activeBars()
     if not bars then return end
     for index, bar in ipairs(bars) do
         if bar == cfg then
-            return index, savedChoice(cfg, profile, spec), unsupported(bars, index, cfg), profile, spec
+            local current = savedChoice(cfg, profile, spec)
+            return index, current, unsupported(bars, index, cfg, choice or current), profile, spec
         end
     end
 end
@@ -112,8 +138,11 @@ end
 function S.setBarChoice(cfg, unit)
     local blocked = S.barEditBlock()
     if blocked or not choices[unit] then return false, blocked end
-    local index, current, reason, profile, spec = S.barChoiceState(cfg)
-    if not index or not S.valid(cfg.spellID) or (unit ~= "default" and reason) then return false end
+    local index, current, reason, profile, spec = S.barChoiceState(cfg, unit)
+    if not index or not S.valid(cfg.spellID) then return false end
+    if unit ~= "default" and reason then
+        return false, unit == "equivalent" and ("Shared Debuffs unavailable - " .. reason .. ".") or nil
+    end
     if unit == "default" then
         if not current then return false end
         local specSettings = profileChoices(profile, spec)
@@ -143,7 +172,7 @@ local function groupConflict(bars, index, profile, spec, unit)
     for i, other in ipairs(bars) do
         if i ~= index and other.enabled ~= false and S.ns.TBBBarGroupID(other) == gid then
             local otherUnit = savedChoice(other, profile, spec)
-            if otherUnit ~= unit then return "source", i, otherUnit end
+            if sourceUnit(otherUnit) ~= sourceUnit(unit) then return "source", i, otherUnit end
             if unit and S.barCombatOnly(other) ~= combatOnly then mismatch = mismatch or i end
         end
     end
@@ -155,12 +184,12 @@ function S.barSource(cfg, index)
     if not cfg or not index or not bars or bars[index] ~= cfg then return end
     local unit = savedChoice(cfg, profile, spec)
     if not unit then return end
-    local reason = unsupported(bars, index, cfg)
+    local reason = unsupported(bars, index, cfg, unit)
     if reason then return nil, reason end
     local conflict = groupConflict(bars, index, profile, spec, unit)
     if conflict == "source" then return nil, "Group sources differ" end
     if conflict then return nil, "Group visibility differs" end
-    return unit
+    return sourceUnit(unit), nil, unit == "equivalent" or nil
 end
 
 local function spellLabel(cfg, index)
@@ -177,6 +206,10 @@ end
 
 S.barSourceLabels = {default="CDM Default", target="Any Caster (Target)", player="Any Caster (Player)"}
 
+local function sourceLabel(choice)
+    return choice == "equivalent" and S.equivalentLabel or S.barSourceLabels[choice]
+end
+
 function S.barGuidance(cfg, index)
     local bars, profile, spec = activeBars()
     if not bars or bars[index] ~= cfg then return end
@@ -185,7 +218,6 @@ function S.barGuidance(cfg, index)
     if not conflict then return end
     local other = bars[i]
     local a, b = spellLabel(cfg, index), spellLabel(other, i)
-    local labels = S.barSourceLabels
     if conflict == "source" then
         if not unit then a, b, unit, otherUnit, i = b, a, otherUnit, unit, index end
         local reason = unsupported(bars, i, bars[i])
@@ -194,21 +226,21 @@ function S.barGuidance(cfg, index)
         end
         if not otherUnit then
             return "Group sharing paused. To use the same source as " .. a .. ", set Track Aura From to "
-                .. labels[unit] .. " on " .. b
+                .. sourceLabel(sourceUnit(unit)) .. " on " .. b
         end
-        return "Group sharing paused. " .. a .. " uses " .. labels[unit] .. " and " .. b .. " uses "
-            .. labels[otherUnit] .. ". Set Track Aura From to the same source on both bars"
+        return "Group sharing paused. " .. a .. " uses " .. sourceLabel(unit) .. " and " .. b .. " uses "
+            .. sourceLabel(otherUnit) .. ". Set Track Aura From to the same source on both bars"
     end
     local first = S.barCombatOnly(cfg) and "In Combat" or "Always"
     local second = S.barCombatOnly(other) and "In Combat" or "Always"
     return "Group sharing paused. " .. a .. " uses " .. first .. " and " .. b .. " uses " .. second
         .. ". To match visibility, set Track Aura From to CDM Default, change Visibility, then reselect "
-        .. labels[unit]
+        .. sourceLabel(unit)
 end
 
 local function report(bars, index, cfg, profile, spec)
     local unit = savedChoice(cfg, profile, spec)
-    local reason = unsupported(bars, index, cfg)
+    local reason = unsupported(bars, index, cfg, unit)
     if not reason and unit then
         reason = (S.barStatus and S.barStatus(index, cfg)) or "waiting for CDM"
     end
@@ -217,7 +249,7 @@ local function report(bars, index, cfg, profile, spec)
 end
 
 local function usage()
-    S.say("Use /cdmdebuffs bars or /cdmdebuffs bar INDEX target|player|default.")
+    S.say("Use /cdmdebuffs bars or /cdmdebuffs bar INDEX target|player|equivalent|default.")
 end
 
 function S.barCommand(arg)

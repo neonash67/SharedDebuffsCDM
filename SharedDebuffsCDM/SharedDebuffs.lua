@@ -13,9 +13,15 @@ local function say(msg)
     print("|cff0cd29fShared Debuffs|r " .. msg)
 end
 S.say = say
+-- Optional detailed capture. Only pass constant decision names.
+function S.trace(decision)
+    local sink = SharedDebuffsDiagnosticEvent
+    if type(sink) == "function" then pcall(sink, decision) end
+end
 -- Keep one session-only diagnostic. Never format a secret error or let
 -- control sequences from a dependency become clickable chat markup.
 function S.recordError(where, err)
+    S.trace("handled_error")
     if not E.IsSecret(err) and type(err) == "string" then
         S.lastError = where .. " - " .. err:sub(1, 200):gsub("[%c|]", " ")
     end
@@ -78,7 +84,9 @@ local function report(arg)
     for cd, rec in pairs(S.entries) do
         local label = C_Spell.GetSpellName(rec.sid) or tostring(rec.sid)
         local source = rec.custom and ("custom " .. rec.sid) or ("CDM " .. cd)
-        say(label .. " (" .. rec.unit .. ", " .. source .. ") - " .. (rec.status or "waiting for layout"))
+        local mode = rec.equivalent and (rec.conflict and "target, equivalent already on this bar"
+            or "target + equivalents") or rec.unit
+        say(label .. " (" .. mode .. ", " .. source .. ") - " .. (rec.status or "waiting for layout"))
     end
 end
 SLASH_SHAREDDEBUFFSCDM1 = "/cdmdebuffs"
@@ -128,9 +136,58 @@ function S.eligible(bd)
         and (bd.barType == "buffs" or bd.barType == "cooldowns" or bd.barType == "utility")
 end
 
--- Two compatibility rules. Keep the original five-rank filter isolated
+-- Keep the original five-rank filter isolated
 -- from linked abilities, matching EUI_Nameplates_AuraContainers.
 local exactRanks = rankOf[7386]
+-- Only pairs verified on Forever 1.60.1 (docs/DEBUFF_INTERACTIONS.md).
+-- Index configured spells separately from the harmful auras they produce.
+-- In particular, a channel on the player is never an enemy debuff.
+local bySpell = {}
+local function family(spell, auras, allowedRanks)
+    local ranks = allowedRanks or rankOf[spell] or {spell}
+    local member = {id=auras and auras[1] or spell, ids={}}
+    for _, id in ipairs(ranks) do bySpell[id] = member end
+    for _, id in ipairs(auras or ranks) do
+        member.ids[id], bySpell[id] = true, member
+    end
+    return member
+end
+local function pair(a, b)
+    local ids = {}
+    for id in pairs(a.ids) do ids[id] = true end
+    for id in pairs(b.ids) do ids[id] = true end
+    a.partner, b.partner = b, a
+    a.candidates, b.candidates = ids, ids
+    a.signature, b.signature = "pair:" .. a.id, "pair:" .. b.id
+end
+pair(family(7386), family(8647))
+pair(family(6343), family(16914, {1278965, 1278968, 1278759}))
+pair(family(116), family(120)) -- Frostbolt / Cone of Cold
+-- Only Hamstring rank 3 matches Piercing Howl's 50% slow.
+pair(family(7373, nil, {7373}), family(12323))
+
+function S.pairMember(sid)
+    return valid(sid) and bySpell[sid] or nil
+end
+function S.equivalent(sid)
+    local member = S.pairMember(sid)
+    return member and member.partner.id or nil
+end
+function S.pairConflict(sid, other)
+    local member = S.pairMember(sid)
+    if not member or not valid(other) then return false end
+    -- An ordinary lower-rank Hamstring slot still covers rank 3.
+    local ranks = rankOf[member.partner.id]
+    return bySpell[other] == member.partner or (ranks ~= nil and rankOf[other] == ranks)
+end
+function S.equivalentHint(sid)
+    local id = S.equivalent(sid)
+    local partner = id and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+    if not secret(partner) and type(partner) == "string" and partner ~= "" then
+        return "Any Caster + Equivalents also tracks " .. partner .. " on your enemy."
+    end
+end
+
 -- EUI_CDM_ForeverLinkedAura handles these harmful effects on the player.
 -- The normal player buff filter cannot reproduce their timers.
 -- Full swipe lengths from CDM 10.2.3. CDM supplies the actual time left,
@@ -143,6 +200,49 @@ function S.nativeTimerLength(info, display)
 end
 function S.needsNativeTimer(info, display)
     return not not S.nativeTimerLength(info, display)
+end
+
+-- A separate icon on this row takes precedence over inferred coverage.
+-- Check public configuration as well as the current set of viewer frames.
+function S.iconPair(rule, key, sd)
+    if not rule or not rule.equivalent then return end
+    local member = bySpell[rule.sid]
+    rule.conflict = nil
+    if sd and sd.assignedSpells then
+        for _, id in ipairs(sd.assignedSpells) do
+            if S.pairConflict(rule.sid, id) then rule.conflict = true; return end
+        end
+    end
+    local icons = ns.cdmBarIcons[key]
+    if icons then
+        for _, icon in ipairs(icons) do
+            local cd = icon.cooldownID
+            if valid(cd) and cd ~= rule.cd then
+                local fc = ns._ecmeFC[icon]
+                local id = icon._phSpellID
+                if not valid(id) then id = fc and fc.spellID end
+                if not valid(id) then
+                    local info = S.info(cd)
+                    id = info and info.spellID
+                end
+                if S.pairConflict(rule.sid, id) then rule.conflict = true; return end
+            end
+        end
+    end
+    return member
+end
+
+-- Separate display candidates from the spell's identity. Explicit spell
+-- glows, placeholder ownership and picker matching must stay on one family.
+function S.iconFilters(owner, member, sid, display, info)
+    owner.member = member
+    if member then
+        owner.ids, owner.sig = member.ids, "own:" .. member.id
+        owner.candidates, owner.candidateSig = member.candidates, member.signature
+    else
+        owner.ids, owner.sig = S.filters(sid, display, info)
+        owner.candidates, owner.candidateSig = owner.ids, owner.sig
+    end
 end
 
 -- Compare two known public IDs using CDM's localized name and icon key.
@@ -289,8 +389,9 @@ local function deactivate(cd)
     if rec and rec.custom then S.custom[rec.sid] = nil end
     S.entries[cd] = nil
 end
-local function enable(cd, sid, unit)
-    local rec = {cd=cd, sid=sid, unit=unit, custom=type(cd)=="string"}
+local function enable(cd, sid, unit, equivalent)
+    local rec = {cd=cd, sid=sid, unit=unit, custom=type(cd)=="string",
+        equivalent=equivalent == true and unit == "target" and bySpell[sid] ~= nil or nil}
     S.entries[cd] = rec
     if rec.custom then S.custom[sid] = rec end
 end
@@ -303,12 +404,17 @@ function S.choose(cd, sid, unit, key)
         local ok, data = pcall(ns.GetBarSpellData, key)
         if not ok or not S.isCustomAura(data, sid) then return end
     end
+    local paired = unit == "equivalent" or nil
+    if paired then
+        if not bySpell[sid] then return end
+        unit = "target"
+    end
     if unit ~= nil and unit ~= "player" and unit ~= "target" then return end
     deactivate(cd)
     db[cd] = nil
     if unit then
-        db[cd] = {sid=sid, unit=unit}
-        enable(cd, sid, unit)
+        db[cd] = {sid=sid, unit=unit, equivalent=paired}
+        enable(cd, sid, unit, paired)
         if S.fixed and S.entries[cd].custom then
             say("Choice saved. Custom aura sharing needs automatic layout. Use /cdmdebuffs auto to enable it.")
         end
@@ -344,7 +450,7 @@ load:SetScript("OnEvent", function(self, _, addon)
     for cd, rule in pairs(db) do
         if type(rule) == "table" and valid(rule.sid) and (valid(cd) or cd == "s" .. rule.sid)
             and (rule.unit == "player" or rule.unit == "target") then
-            enable(cd, rule.sid, rule.unit)
+            enable(cd, rule.sid, rule.unit, rule.equivalent)
         end
     end
     S.ready = true

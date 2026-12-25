@@ -92,27 +92,79 @@ function S.barShowsTimer(cfg)
     return cfg.showTimer ~= false and cfg.timerPosition ~= "none"
 end
 
-function S.makeBarArt(button, cfg, w, h)
+local function namePosition(cfg)
+    if cfg.verticalOrientation then return end
+    local pos = cfg.namePosition or (cfg.showName == false and "none" or "left")
+    if pos ~= "none" then return pos end
+end
+
+local function nameText(layer, bar, cfg, pos, name, width)
+    local label = text(layer, bar, cfg, "name", pos)
+    label:SetText(name)
+    label:SetWordWrap(cfg.nameWrap == true)
+    label:SetMaxLines(cfg.nameWrap and 2 or 1)
+    label:SetWidth(math.max(1, cfg.nameWrap and (width - 12 - (S.barShowsTimer(cfg) and 50 or 0)) or width * 0.85))
+end
+
+local function iconInfo(cfg, w, h)
+    if cfg.iconDisplay == "left" or cfg.iconDisplay == "right" then
+        local icon = C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(cfg.spellID)
+        if not E.IsSecret(icon) and (type(icon) == "number" or type(icon) == "string") then
+            local inset = cfg.verticalOrientation and math.min(w, h - 1) or math.min(h, w - 1)
+            if inset > 0 then return inset, icon end
+        end
+    end
+    return 0
+end
+
+-- The native timer and icon share one selection. For an automatic name,
+-- let the same container show a pre-labelled slot for each disjoint family.
+-- Slots don't contribute to group layout. Nothing reads the active spell,
+-- button visibility or a restricted frame's dimensions.
+function S.addBarNames(slot)
+    local cfg, container = slot.cfg, slot.container
+    local pos = namePosition(cfg)
+    if not pos or (cfg.customName and cfg.customName ~= "") then return end
+    local inset = iconInfo(cfg, slot.w, slot.h)
+    local width = slot.w - inset
+    local offset = cfg.iconDisplay == "left" and inset or 0
+    local anchor = slot.flow and container or slot.proxy
+    slot.labels = true
+    for i, member in ipairs({slot.member, slot.member.partner}) do
+        local name = C_Spell.GetSpellName(i == 1 and cfg.spellID or member.id)
+        assert(not E.IsSecret(name) and type(name) == "string" and name ~= "", "Missing equivalent spell name")
+        local bound = false
+        container:AddAuraSlot("name" .. i, "HARMFUL", {
+            templateNames={"DisableUntrustedLayoutScriptsTemplate"},
+            candidateFilters={includeSpellIDs=member.ids},
+            initializeFrame=function(button)
+                button:EnableMouse(false)
+                button:SetFrameLevel(container:GetFrameLevel() + 6)
+                button:SetSize(width, slot.h)
+                button:SetPoint("TOPLEFT", anchor, "TOPLEFT", offset, 0)
+                nameText(button, button, cfg, pos, name, width)
+                bound = true
+            end,
+        })
+        assert(bound, "Could not bind equivalent spell name")
+    end
+end
+
+function S.makeBarArt(button, cfg, w, h, member, labels)
     local ns = S.ns
     local bar = CreateFrame("StatusBar", nil, button)
     local vertical = cfg.verticalOrientation == true
     local reverse = cfg.reverseFill == true
     local way = cfg.iconDisplay
-    local icon = (way == "left" or way == "right") and C_Spell.GetSpellTexture
-        and C_Spell.GetSpellTexture(cfg.spellID)
-    local inset = 0
-    if not E.IsSecret(icon) and (type(icon) == "number" or type(icon) == "string") then
-        inset = math.min(vertical and w or h, (vertical and h or w) - 1)
-        if inset > 0 then
-            local picture = button:CreateTexture(nil, "ARTWORK")
-            local point = way == "left" and "TOPLEFT" or (vertical and "BOTTOMLEFT" or "TOPRIGHT")
-            picture:SetPoint(point, button)
-            picture:SetSize(inset, inset)
-            picture:SetTexture(icon)
-            picture:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-        end
+    local inset, icon = iconInfo(cfg, w, h)
+    if inset > 0 then
+        local picture = button:CreateTexture(nil, "ARTWORK")
+        local point = way == "left" and "TOPLEFT" or (vertical and "BOTTOMLEFT" or "TOPRIGHT")
+        picture:SetPoint(point, button)
+        picture:SetSize(inset, inset)
+        if member then button:SetIcon(picture) else picture:SetTexture(icon) end
+        picture:SetTexCoord(0.06, 0.94, 0.06, 0.94)
     end
-    inset = math.max(0, inset)
     local start, finish = way == "left" and inset or 0, way == "right" and inset or 0
     bar:SetPoint("TOPLEFT", button, "TOPLEFT", vertical and 0 or start, vertical and -start or 0)
     bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", vertical and 0 or -finish, vertical and finish or 0)
@@ -141,16 +193,12 @@ function S.makeBarArt(button, cfg, w, h)
         timer = text(layer, bar, cfg, "timer", cfg.timerPosition or "right", vertical)
     end
     if cfg.stacksPosition ~= "none" then stacks = text(layer, bar, cfg, "stacks", cfg.stacksPosition or "center") end
-    local namePos = cfg.namePosition or (cfg.showName == false and "none" or "left")
-    if not vertical and namePos ~= "none" then
+    local namePos = namePosition(cfg)
+    if namePos and not labels then
         local name = cfg.customName
         if (not name or name == "") and C_Spell.GetSpellName then name = C_Spell.GetSpellName(cfg.spellID) end
         if E.IsSecret(name) or type(name) ~= "string" then name = cfg.name or tostring(cfg.spellID) end
-        local label = text(layer, bar, cfg, "name", namePos)
-        label:SetText(name)
-        label:SetWordWrap(cfg.nameWrap == true)
-        label:SetMaxLines(cfg.nameWrap and 2 or 1)
-        label:SetWidth(math.max(1, cfg.nameWrap and (fillW - 12 - (timer and 50 or 0)) or fillW * 0.85))
+        nameText(layer, bar, cfg, namePos, name, fillW)
     end
     return bar, timer, stacks, bg
 end

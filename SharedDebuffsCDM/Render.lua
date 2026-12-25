@@ -253,13 +253,14 @@ local function newView(key, unit)
     end
     local function paint(bd, width, height)
         local ss = S.resolve(host, host._phSpellID, ns.GetBarSpellData(barKey), barKey)
-        if container and appliedIDs ~= rec.sig then
+        if container and appliedIDs ~= rec.candidateSig then
             -- A refresh can fail after the setter has changed the filters.
             appliedIDs = nil
-            container:SetAuraSlotCandidateFilters("shared", {includeSpellIDs=rec.ids})
-            appliedIDs = rec.sig
+            container:SetAuraSlotCandidateFilters("shared", {includeSpellIDs=rec.candidates})
+            appliedIDs = rec.candidateSig
         end
         view.ids, view.sig, view.sid = rec.ids, rec.sig, rec.sid
+        view.candidates, view.candidateSig = rec.candidates, rec.candidateSig
         if S.masking[barKey] then
             -- A pending dynamic row already has the effect prepared.
             S.parkGlows(view)
@@ -278,12 +279,12 @@ local function newView(key, unit)
                 point = { "CENTER", proxy, "CENTER" },
                 slots = { {
                     key = "shared", filter = view.filter,
-                    candidateFilters = { includeSpellIDs = rec.ids },
+                    candidateFilters = { includeSpellIDs = rec.candidates },
                     style = STYLE, extraInit = init,
                 } },
             })
             assert(container, "AuraKit did not create the shared container.")
-            appliedIDs, enabled = rec.sig, true
+            appliedIDs, enabled = rec.candidateSig, true
         end
         stamp = nextStamp
     end
@@ -351,8 +352,9 @@ local function newView(key, unit)
             enabled = true
             container:SetAuraSlotEnabled("shared", true)
         end
-        if rec.dirty or rec.display ~= host._phSpellID then
-            rec.ids, rec.sig = S.filters(rec.sid, host._phSpellID, S.info(rec.cd))
+        local member = rec.equivalent and S.iconPair(rec, bk, ns.GetBarSpellData(bk))
+        if rec.dirty or rec.display ~= host._phSpellID or rec.member ~= member then
+            S.iconFilters(rec, member, rec.sid, host._phSpellID, S.info(rec.cd))
             rec.display, rec.dirty = host._phSpellID, nil
         end
     end

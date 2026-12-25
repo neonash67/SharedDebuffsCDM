@@ -21,12 +21,12 @@ end
 
 -- A recycled row or an old popup can outlive the bar, profile or spec
 -- selected at build time. Never let it retarget a different saved rule.
-local function state(ctx)
+local function state(ctx, choice)
     if not ctx or current ~= ctx or S.failed then return end
     if ctx.row and (E._Pool.IsIdle(ctx.row) or E._Pool.Gen(ctx.row) ~= ctx.gen) then return end
     local cfg = ctx.getStore()
     if cfg ~= ctx.cfg or E.IsSecret(cfg.spellID) or cfg.spellID ~= ctx.spell then return end
-    local index, unit, reason, profile, spec = S.barChoiceState(cfg)
+    local index, unit, reason, profile, spec = S.barChoiceState(cfg, choice)
     if index == ctx.index and profile == ctx.profile and spec == ctx.spec then
         return unit or "default", reason
     end
@@ -40,7 +40,7 @@ end
 local function blocked(ctx, choice)
     local why = S.barEditBlock()
     if why then return why end
-    local unit, reason = state(ctx)
+    local unit, reason = state(ctx, choice)
     if not unit then return "Reopen Tracking Bars to select the current bar." end
     if reason and (unit == "default" or (choice and choice ~= "default")) then
         return "Shared Debuffs unavailable - " .. reason .. "."
@@ -65,13 +65,22 @@ local function addConflictDot(ctx, tooltip)
 end
 
 local function makeRow(ctx, W, parent, y)
-    local guidance = S.barGuidance(ctx.cfg, ctx.index)
+    local selected, reason = state(ctx)
+    local guidance = (selected == "equivalent" and reason) or S.barGuidance(ctx.cfg, ctx.index)
     local tooltip = guidance and (guidance .. ".")
         or "Target tracks enemy debuffs. Player tracks buffs on you. Use the same source across a group."
+    local values, order = S.barSourceLabels, {"default", "target", "player"}
+    if selected == "equivalent" or (S.valid(ctx.spell) and S.equivalent(ctx.spell)) then
+        local hint = S.equivalentHint(ctx.spell)
+        if hint and not guidance then tooltip = tooltip .. " " .. hint end
+        values = {}
+        for key, label in pairs(S.barSourceLabels) do values[key] = label end
+        values.equivalent = S.equivalentLabel
+        order = {"default", "target", "equivalent", "player"}
+    end
     local row, height = W:DualRow(parent, y, {
         type="dropdown", text="Track Aura From", dropdownWidth=ctx.width,
-        values=S.barSourceLabels,
-        order={"default", "target", "player"}, noCapture=true, rawTooltip=true,
+        values=values, order=order, noCapture=true, rawTooltip=true,
         tooltip=tooltip,
         disabled=function() return blocked(ctx) ~= nil end,
         disabledTooltip=function() return blocked(ctx) end,
@@ -86,7 +95,7 @@ local function makeRow(ctx, W, parent, y)
                 local reason = S.barGuidance(ctx.cfg, ctx.index)
                 if reason then
                     S.say(reason .. ".")
-                elseif conflict and S.barSource(ctx.cfg, ctx.index) == choice then
+                elseif conflict and S.barSource(ctx.cfg, ctx.index) then
                     S.say("Group source and visibility now match. Close options and use /cdmdebuffs bars to check sharing.")
                 end
             end

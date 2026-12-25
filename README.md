@@ -17,20 +17,20 @@ Install [Shared Debuffs on CurseForge](https://www.curseforge.com/wow/addons/sha
 
 See the [player guide](SharedDebuffsCDM/README.txt) for grouped bars, commands and troubleshooting.
 
-## Experimental equivalent debuffs
+## Equivalent debuffs
 
-Choose **Track Aura From → Any Caster + Equivalents** on a supported buff bar icon or Tracking Bar. One slot follows the active debuff on your enemy, including its timer and stacks. When Expose Armor replaces Sunder Armor, the slot switches to Expose Armor and clears the Sunder stacks.
+Choose **Any Caster + Equivalents** under **Track Aura From** to show whichever debuff from a supported, mutually exclusive pair is active on your target. Works with CDM icons and Tracking Bars.
 
-- Sunder Armor / Expose Armor
-- Thunder Clap / Hurricane’s enemy slow
-- Frostbolt / Cone of Cold
-- Hamstring (rank 3 only) / Piercing Howl
+- **Sunder Armor / Expose Armor** — If a rogue’s Expose Armor replaces Sunder on your target, the same slot switches to Expose Armor’s icon and remaining time.
+- **Thunder Clap / Hurricane** — If a druid’s Hurricane replaces Thunder Clap’s attack speed slow, the slot follows Hurricane’s debuff on that enemy. If Thunder Clap replaces it, the slot switches back.
+
+Also supported: **Frostbolt / Cone of Cold** and **Hamstring (rank 3 only) / Piercing Howl**.
+
+Know two debuffs that replace each other or are exclusive? Suggest them in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues).
 
 ![CDM row with Expose Armor in the second slot, showing 17 seconds and no stack count](images/expose-armor-preview.png)
 
-*Developer preview. The second icon shows Expose Armor artwork over Sunder Armor’s live timer. The four stacks belong to the next icon.*
-
-This option starts off. Custom names and icon overrides stay as configured. Choose ordinary **Any Caster** to track one spell again. If you already track both spells separately, keep those slots or remove the second one before pairing.
+*Example of equivalent tracking when Expose Armor replaces Sunder Armor. The same slot shows Expose Armor’s icon and remaining time.*
 
 ## Reporting a problem
 

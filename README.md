@@ -26,6 +26,10 @@ Choose **Track Aura From → Any Caster + Equivalents** on a supported buff bar 
 - Frostbolt / Cone of Cold
 - Hamstring (rank 3 only) / Piercing Howl
 
+![CDM row with Expose Armor in the second slot, showing 17 seconds and no stack count](images/expose-armor-preview.png)
+
+*Developer preview. The second icon shows Expose Armor artwork over Sunder Armor’s live timer. The four stacks belong to the next icon.*
+
 This option starts off. Custom names and icon overrides stay as configured. Choose ordinary **Any Caster** to track one spell again. If you already track both spells separately, keep those slots or remove the second one before pairing.
 
 ## Reporting a problem

@@ -8,7 +8,9 @@ Shared Debuffs adds **Track Aura From** to [EllesmereUI](https://www.curseforge.
 
 ## Installation
 
-Install [Shared Debuffs on CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm) and enable EllesmereUI and its Cooldown Manager. For a manual install from this repository, copy the inner `SharedDebuffsCDM` folder containing the `.toc` file into your game's `Interface/AddOns` folder.
+Install Shared Debuffs from [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm) or [Wago Addons](https://addons.wago.io/addons/shareddebuffscdm), then enable EllesmereUI and its Cooldown Manager.
+
+For a manual install, download the ZIP from [GitHub Releases](https://github.com/neonash67/SharedDebuffsCDM/releases/latest) and extract the inner `SharedDebuffsCDM` folder containing the `.toc` file into your game's `Interface/AddOns` folder.
 
 ## Setup
 

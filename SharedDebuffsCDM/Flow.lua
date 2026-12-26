@@ -155,8 +155,8 @@ local function idleArt(row, cell, bd, ss)
     cell.backStyle, cell.backFile, cell.grey = style, publicFile, grey
 end
 
-local function park(cell)
-    S.parkGlows(cell)
+local function park(cell, missing)
+    S.parkGlows(cell, missing and cell.filter[2] == "PLAYER")
     if not cell.live and not (cell.draw and cell.draw.on) then return end
     cell.live = false
     cell.rule = nil
@@ -718,7 +718,7 @@ local function prepare(row, bd, bar, custom, first, last, pending)
         end
     end
     for id, cell in pairs(row.pool) do
-        if not row.seen[id] then park(cell) end
+        if not row.seen[id] then park(cell, true) end
     end
     local sig = table.concat(parts,"|")
     local hostile = S.enemy()

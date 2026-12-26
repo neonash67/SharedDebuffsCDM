@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+- Cooldown bars preserve aura tracking choices for the same spell. Groups with overlapping aura filters fall back to native CDM.
+- Personal glows return on combat recasts. Paired icons respect inactive personal icons on the same row.
+- Death Wish, Reckless Swings and Arcane Blast keep their native timers. Older sharing choices are ignored and can still be cleared.
+- Open icon pickers respect the spec override edit lock. Loading screens and UI scale changes preserve failed Tracking Bar binding guards.
+
+Existing settings carry forward. All 133 offline cases passed on the source and extracted ZIP with the WoW Forever 1.60.1 and CDM 10.2.3 fixtures. In-game verification on 1.60.2 is pending.
+
 ## 1.1.0
 
 - **Experimental** — Choose **Track Aura From → Any Caster + Equivalents** to follow either debuff in one buff bar icon or Tracking Bar. Supported pairs are Sunder Armor / Expose Armor, Thunder Clap / Hurricane’s enemy slow, Frostbolt / Cone of Cold, and Hamstring (rank 3 only) / Piercing Howl.

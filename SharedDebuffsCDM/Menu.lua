@@ -35,8 +35,7 @@ local function catalogueID(sid)
 end
 
 local function extend(anchor, key, index, _, __, settingsOnly)
-    if not settingsOnly or not anchor or not index or not S.ready or S.failed or InCombatLockdown() then return end
-    if E.SpecOverrides_EditSessionActive and E.SpecOverrides_EditSessionActive() then return end
+    if not settingsOnly or not anchor or not index or not S.ready or S.failed or S.barEditBlock() then return end
     local env = ns._CDMO_OptEnv
     local menu = env and env.optState and env.optState._spellPickerMenu
     if not menu or not menu:IsShown() or menu._anchorFrame ~= anchor then return end
@@ -49,7 +48,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
     local previewCD = anchor._previewCdID
     if secret(previewCD) then return end
     local custom = data and data.customSpellIDs and data.customSpellIDs[sid]
-    local cd, unit
+    local cd, unit, info
     if custom then
         -- No viewer metadata. Let the player choose the aura's unit explicitly.
         if bd.barType ~= "buffs" or valid(previewCD) or not S.isCustomAura(data, sid) then return end
@@ -57,9 +56,13 @@ local function extend(anchor, key, index, _, __, settingsOnly)
     else
         cd = valid(previewCD) and previewCD or catalogueID(sid)
         if not valid(cd) then return end
-        unit = S.unitOf(S.info(cd), sid)
+        info = S.info(cd)
+        unit = S.unitOf(info, sid)
     end
-    local member = S.pairMember(sid)
+    local native = S.needsNativeTimer(info, sid)
+    local saved = S.savedIcon(cd)
+    if native and not saved then return end
+    local member = not native and S.pairMember(sid)
     local paired = member and (unit ~= "player" or not member.ids[sid])
     local make, generation = E._Pool.CreateFrame, E._Pool.Gen
     local anchorGen = menu._anchorGen
@@ -89,6 +92,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
     local function current()
         return not S.failed and menu:IsShown() and menu._anchorFrame == anchor
             and (not generation or generation(anchor) == anchorGen) and S.entries[cd] == active
+            and S.savedIcon(cd) == saved
             and valid(anchor._previewSpellID) and anchor._previewSpellID == sid
             and not secret(anchor._previewCdID) and anchor._previewCdID == previewCD
     end
@@ -109,7 +113,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
             sub:SetClampedToScreen(true)
             sub:EnableMouse(true)
             local width = paired and 212 or 188
-            sub:SetSize(width, ((unit and 2 or 3) + (paired and 1 or 0)) * H + 8)
+            sub:SetSize(width, ((native and 1 or unit and 2 or 3) + (paired and 1 or 0)) * H + 8)
             local right = main:GetRight()
             if right and right + width + 4 > UIParent:GetWidth() then
                 sub:SetPoint("TOPRIGHT", main, "TOPLEFT", -2, 0)
@@ -122,7 +126,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
             if E.MakeRoundedBorder then E.MakeRoundedBorder(sub,1,1,1,E.DD_BRD_A or .2,bg,nil,true) end
             local offset = 4
             local function option(caption, choice)
-                local chosen = activeChoice == choice
+                local chosen = not native and activeChoice == choice
                 local row = button(sub, offset, caption, chosen)
                 offset = offset + H
                 if choice == "equivalent" and E.ShowWidgetTooltip and E.HideWidgetTooltip then
@@ -156,9 +160,9 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                 end)
             end
             option(custom and "CDM Default" or "My Casts Only", nil)
-            if unit then
+            if not native and unit then
                 option("Any Caster", unit)
-            else
+            elseif not native then
                 option("Any Caster (Target)", "target")
                 option("Any Caster (Player)", "player")
             end

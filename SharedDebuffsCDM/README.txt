@@ -1,4 +1,4 @@
-Shared Debuffs 1.1.0 | WoW Forever
+Shared Debuffs 1.1.1 | WoW Forever
 Shared Debuffs for EllesmereUI CDM
 
 Track debuffs on your target and buffs on yourself even when another
@@ -8,6 +8,20 @@ never adds together separate copies of a debuff.
 
 Requires EllesmereUI and EllesmereUICooldownManager. Tested offline
 with CDM 10.2.3 and WoW Forever interface 16001.
+
+CHANGES IN 1.1.1
+
+- Cooldown bars no longer pause or reset aura tracking for the same spell.
+- Personal glows return when you recast a buff during combat.
+- Death Wish, Reckless Swings and Arcane Blast keep their CDM timers.
+  Old sharing choices for these timers are ignored. You can clear them
+  with My Casts Only.
+- A group with overlapping aura filters stays under CDM control. Remove
+  duplicate ranks from the group to resume sharing.
+- A separate personal icon on the Buffs row keeps its spell even while
+  inactive. A paired icon will not take over that spell.
+- Open icon menus respect the spec override edit lock.
+- Loading screens and UI scale changes no longer retry failed bindings.
 
 CHANGES IN 1.1.0
 
@@ -60,14 +74,18 @@ FIRST RELEASE - 1.0.0
 INSTALL OR UPDATE
 
 1. Close WoW. Keep EllesmereUI and its Cooldown Manager installed.
-2. Extract SharedDebuffsCDM-1.1.0.zip into _forever_\Interface\AddOns.
+2. Extract SharedDebuffsCDM-1.1.1.zip into _forever_\Interface\AddOns.
    Check that SharedDebuffsCDM\SharedDebuffsCDM.toc is directly under
    AddOns. To upgrade, replace only the SharedDebuffsCDM folder.
    Leave your WTF folder intact to keep saved choices.
 3. Enable Shared Debuffs for EllesmereUI CDM at character selection.
    Configure sharing outside combat. Close CDM options to see live auras.
 
-Upgrading from 1.0.1 keeps your saved choices. Before rolling back, switch
+Upgrading from 1.1.0 keeps your saved choices. To roll back, close WoW
+and replace the addon folder with the copy from SharedDebuffsCDM-1.1.0.zip.
+That version can apply old sharing choices for linked timers again.
+
+If you need to roll back further to 1.0.1, first switch
 paired Tracking Bars to Any Caster (Target) in each profile and spec you
 changed. Otherwise those bars revert to CDM Default in 1.0.1. Paired icons
 track the configured spell only in 1.0.1. Close WoW and replace the

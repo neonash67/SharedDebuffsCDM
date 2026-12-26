@@ -341,25 +341,25 @@ local function viewerInfo(cfg)
     return info, canonical
 end
 
-local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
-    local bar, x, y, w, h = rect.bar, rect.x, rect.y, rect.w, rect.h
-    local proxy, slot = proxies[index], slots[index]
+local function resolveFilter(index, cfg, rect, claimed)
     local ids, signature
     local member = rect.member
     if InCombatLockdown() then
         -- Viewer identities can be restricted. Keep the last verified
         -- filter until the combat-exit refresh can safely rebuild it.
-        signature = slot and slot.signature
+        local slot = slots[index]
+        if not slot then return "waiting for combat to end" end
+        ids, signature = slot.ids, slot.signature
     else
         local info, canonical
         if claimed then
             local ok, data, id, native = pcall(viewerInfo, cfg)
-            if native then return nil, "uses a native CDM timer" end
+            if native then return "uses a native CDM timer" end
             if ok then info, canonical = data, id
             else S.recordError("Tracking Bar viewer", data) end
         end
         if S.needsNativeTimer(info, cfg.spellID) or (S.valid(canonical) and S.needsNativeTimer(nil, canonical)) then
-            return nil, "uses a native CDM timer"
+            return "uses a native CDM timer"
         end
         if member then
             ids, signature = member.candidates, member.signature
@@ -367,6 +367,13 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
             ids, signature = S.filters(cfg.spellID, cfg.baseSpellID, info, canonical, claimed)
         end
     end
+    rect.ids, rect.signature = ids, signature
+end
+
+local function prepare(index, cfg, unit, grow, gap, rect, mode)
+    local bar, x, y, w, h = rect.bar, rect.x, rect.y, rect.w, rect.h
+    local proxy, slot = proxies[index], slots[index]
+    local member, ids, signature = rect.member, rect.ids, rect.signature
     if slot and (slot.bar ~= bar or slot.unit ~= unit or slot.w ~= w or slot.h ~= h
         or slot.flow ~= (grow ~= nil) or slot.signature ~= signature or slot.member ~= member
         or (slot.interpolation ~= mode and not InCombatLockdown())
@@ -394,6 +401,7 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode, claimed)
             return nil, failed
         end
         slot = created
+        slot.ids = ids
         S.trace("bar_created")
     elseif slot.opacity and cfg.opacity == 0 and bar._opacityTarget == 0 then
         -- A deliberate zero looks just like our native mask.
@@ -452,17 +460,28 @@ local function sync(members, bars, claimed)
         assert(type(gap) == "number")
     end
     local rects, anchor = {}
+    local covered = grow and {}
     for _,index in ipairs(members) do
         local rect, why, pending = measure(index, anchor)
         if not rect then return why, pending end
         rect.member = equivalents and equivalents[index]
+        local reason = resolveFilter(index, bars[index], rect, claimed)
+        if reason then return reason end
+        -- All members use the same unit. Compare actual aura filters before
+        -- allocating or masking anything, including narrower paired filters.
+        if covered then
+            for id in pairs(rect.ids) do
+                if covered[id] then return "Group aura filters overlap" end
+                covered[id] = true
+            end
+        end
         rects[index] = rect
         anchor = anchor or rect.bar
     end
     local mode = interpolation()
     local resuming, stale, relink, previousContainer
     for _,index in ipairs(members) do
-        local slot, why = prepare(index, bars[index], unit, grow, gap, rects[index], mode, claimed)
+        local slot, why = prepare(index, bars[index], unit, grow, gap, rects[index], mode)
         if not slot then return why end
         if slot.parked then resuming = true end
         if slot.error then stale = true end
@@ -524,7 +543,7 @@ local function onEvent(_, event)
         return
     end
     if event == "PLAYER_ENTERING_WORLD" or event == "UI_SCALE_CHANGED" then
-        S.refreshBars()
+        S.refreshBars(true)
     end
     local hostile = S.enemy()
     local exiting = event == "PLAYER_REGEN_ENABLED" and ns.CDMInCombat and ns.CDMInCombat()

@@ -202,6 +202,26 @@ function S.needsNativeTimer(info, display)
     return not not S.nativeTimerLength(info, display)
 end
 
+-- An inactive personal buff can have no placeholder. Use the same viewer
+-- membership and routing as CDM. Display order can retain removed IDs.
+local function viewerPartner(rule, key)
+    local pool = BuffIconCooldownViewer and BuffIconCooldownViewer.itemFramePool
+    if not (pool and pool.EnumerateActive and I.IsFrameIncluded and I.CategorizeFrame) then return end
+    for frame in pool:EnumerateActive() do
+        local cd = frame.cooldownID
+        if valid(cd) and cd ~= rule.cd then
+            local included = I.IsFrameIncluded(frame)
+            if not secret(included) and included then
+                local route, display, base = I.CategorizeFrame(frame, "buffs")
+                if not secret(route) and route == key
+                    and (S.pairConflict(rule.sid, display) or S.pairConflict(rule.sid, base)) then
+                    return true
+                end
+            end
+        end
+    end
+end
+
 -- A separate icon on this row takes precedence over inferred coverage.
 -- Check public configuration as well as the current set of viewer frames.
 function S.iconPair(rule, key, sd)
@@ -229,6 +249,7 @@ function S.iconPair(rule, key, sd)
             end
         end
     end
+    if key == "buffs" and viewerPartner(rule, key) then rule.conflict = true; return end
     return member
 end
 
@@ -395,8 +416,14 @@ local function enable(cd, sid, unit, equivalent)
     S.entries[cd] = rec
     if rec.custom then S.custom[sid] = rec end
 end
+-- A pre-1.1.1 timer choice stays removable without entering the layout.
+function S.savedIcon(cd)
+    return db[cd]
+end
 function S.choose(cd, sid, unit, key)
-    if not S.ready or S.failed or InCombatLockdown() or not key or not valid(sid) then return end
+    if not S.ready or S.failed or not key or not valid(sid) then return end
+    local blocked = S.barEditBlock()
+    if blocked then say(blocked); return end
     if not valid(cd) then
         local bd = ns.barDataByKey[key]
         if secret(cd) or type(cd) ~= "string" or cd ~= "s" .. sid
@@ -404,6 +431,7 @@ function S.choose(cd, sid, unit, key)
         local ok, data = pcall(ns.GetBarSpellData, key)
         if not ok or not S.isCustomAura(data, sid) then return end
     end
+    if unit and S.needsNativeTimer(S.info(cd), sid) then return end
     local paired = unit == "equivalent" or nil
     if paired then
         if not bySpell[sid] then return end
@@ -449,7 +477,8 @@ load:SetScript("OnEvent", function(self, _, addon)
     S.fixed = db.layout == "fixed"
     for cd, rule in pairs(db) do
         if type(rule) == "table" and valid(rule.sid) and (valid(cd) or cd == "s" .. rule.sid)
-            and (rule.unit == "player" or rule.unit == "target") then
+            and (rule.unit == "player" or rule.unit == "target")
+            and not S.needsNativeTimer(S.info(cd), rule.sid) then
             enable(cd, rule.sid, rule.unit, rule.equivalent)
         end
     end

@@ -50,9 +50,13 @@ end
 
 -- CDM has no saved bar ID. A unique configured spell per profile and spec
 -- stays identifiable when the same aura moves to another slot.
+local function ownsAura(cfg)
+    return cfg.trackType ~= "cooldown" and S.valid(cfg.spellID)
+end
+
 local function duplicateSpell(bars, index, spellID)
     for i, cfg in ipairs(bars) do
-        if i ~= index and S.valid(cfg.spellID) and cfg.spellID == spellID then return true end
+        if i ~= index and ownsAura(cfg) and cfg.spellID == spellID then return true end
     end
 end
 
@@ -105,7 +109,7 @@ local function unsupported(bars, index, cfg, choice)
 end
 
 local function savedChoice(cfg, profile, spec)
-    if not S.valid(cfg.spellID) then return end
+    if not ownsAura(cfg) then return end
     local specSettings = profileChoices(profile, spec)
     local unit = specSettings and specSettings[cfg.spellID]
     if unit == "target" or unit == "player" or unit == "equivalent" then return unit end
@@ -139,7 +143,7 @@ function S.setBarChoice(cfg, unit)
     local blocked = S.barEditBlock()
     if blocked or not choices[unit] then return false, blocked end
     local index, current, reason, profile, spec = S.barChoiceState(cfg, unit)
-    if not index or not S.valid(cfg.spellID) then return false end
+    if not index or not ownsAura(cfg) then return false end
     if unit ~= "default" and reason then
         return false, unit == "equivalent" and ("Shared Debuffs unavailable - " .. reason .. ".") or nil
     end

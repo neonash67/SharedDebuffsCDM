@@ -26,6 +26,7 @@ local function syncSlot(g)
         S.afterCombat.Defer(g, g.afterCombat)
         return
     end
+    g.recast = nil
     local enable = live[g] == true
     local slot = g.container
     if type(slot.SetAuraSlotEnabled) ~= "function" then
@@ -44,8 +45,14 @@ local function syncSlot(g)
     end
 end
 
-local function park(g)
+local function park(g, personal)
+    if not personal then g.recast = nil end
     if not live[g] and (not g.failed or g.suspended) then return end
+    -- In combat the queued disable has not touched the slot yet. Remember
+    -- only a healthy personal layer, never a settings or failure suspension.
+    if personal and g.container and not g.suspended and not g.failed and InCombatLockdown() then
+        g.recast = g.entry or true
+    end
     live[g] = nil
     if not next(live) then events:UnregisterAllEvents() end
     g.entry, g.show = nil, nil
@@ -56,10 +63,10 @@ local function park(g)
     end
 end
 
-function S.parkGlows(owner)
+function S.parkGlows(owner, personal)
     tracked[owner] = nil
     if owner.glows then
-        for _, g in ipairs(owner.glows) do park(g) end
+        for _, g in ipairs(owner.glows) do park(g, personal) end
     end
 end
 
@@ -320,6 +327,13 @@ local function configure(g, style, mode, r, green, b, bd, w, h, fmt, idle)
         or spec.bgR ~= bd.buffGlowBackgroundR or spec.bgG ~= bd.buffGlowBackgroundG
         or spec.bgB ~= bd.buffGlowBackgroundB
     local dirty = appearance or g.w ~= w or g.h ~= h
+    if g.recast then
+        if not dirty and g.recast == (g.entry or true) and g.sig == sig
+            and g.fmt == fmt and g.idle == idle then
+            g.suspended = nil
+        end
+        g.recast = nil
+    end
     spec.style, spec.r, spec.g, spec.b = index, r, green, b
     spec.lines, spec.thickness, spec.speed = bd.buffGlowLines, bd.buffGlowThickness, bd.buffGlowSpeed
     spec.bg = bd.buffGlowBackground
@@ -388,6 +402,7 @@ local function sync(o, parent, anchor, entries, bd, ss, w, h)
         local g = o.glows[n] or newLayer(o, parent, anchor)
         o.glows[n] = g
         if g.failed then return warn(drawError) end
+        if g.sid ~= o.sid then g.recast = nil end
         g.entry, g.same, g.sid = entry, entry and o.ids[entry.spellID], o.sid
         g.hostile = o.unit ~= "target" or S.enemy()
         local level = parent:GetFrameLevel()+12

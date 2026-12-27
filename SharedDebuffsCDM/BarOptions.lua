@@ -65,7 +65,7 @@ local function hasSound(key)
 end
 
 local function equivalentBlock(bars, index, spellID)
-    if not S.equivalent(spellID) then return "spell has no supported equivalent debuff" end
+    if not S.pairMember(spellID) then return "spell has no supported equivalent debuff" end
     local function conflicts(id)
         return S.pairConflict(spellID, id)
     end
@@ -137,16 +137,22 @@ function S.barEditBlock()
     end
 end
 
--- Both entry points revalidate at write time. Default stays available if
--- changing the native configuration invalidated a previously saved choice.
+-- A saved choice belongs to an aura bar. Even if CDM changes make it
+-- unsupported, allow opening the menu (nil choice) and clearing it.
+function S.barChoiceBlock(current, choice, reason)
+    if not reason then return end
+    if current and current ~= "default" and (choice == nil or choice == "default") then return end
+    return "Shared Debuffs unavailable - " .. reason .. "."
+end
+
+-- Revalidate for both menu clicks and slash commands.
 function S.setBarChoice(cfg, unit)
     local blocked = S.barEditBlock()
     if blocked or not choices[unit] then return false, blocked end
     local index, current, reason, profile, spec = S.barChoiceState(cfg, unit)
-    if not index or not ownsAura(cfg) then return false end
-    if unit ~= "default" and reason then
-        return false, unit == "equivalent" and ("Shared Debuffs unavailable - " .. reason .. ".") or nil
-    end
+    if not index then return false end
+    local unavailable = S.barChoiceBlock(current, unit, reason)
+    if unavailable then return false, unit == "equivalent" and ownsAura(cfg) and unavailable or nil end
     if unit == "default" then
         if not current then return false end
         local specSettings = profileChoices(profile, spec)

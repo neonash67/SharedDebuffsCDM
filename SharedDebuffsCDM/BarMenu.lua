@@ -42,9 +42,7 @@ local function blocked(ctx, choice)
     if why then return why end
     local unit, reason = state(ctx, choice)
     if not unit then return "Reopen Tracking Bars to select the current bar." end
-    if reason and (unit == "default" or (choice and choice ~= "default")) then
-        return "Shared Debuffs unavailable - " .. reason .. "."
-    end
+    return S.barChoiceBlock(unit, choice, reason)
 end
 
 -- EUI pools its status dots with the page. Keep the dropdown and label
@@ -70,7 +68,7 @@ local function makeRow(ctx, W, parent, y)
     local tooltip = guidance and (guidance .. ".")
         or "Target tracks enemy debuffs. Player tracks buffs on you. Use the same source across a group."
     local values, order = S.barSourceLabels, {"default", "target", "player"}
-    if selected == "equivalent" or (S.valid(ctx.spell) and S.equivalent(ctx.spell)) then
+    if selected == "equivalent" or S.pairMember(ctx.spell) then
         local hint = S.equivalentHint(ctx.spell)
         if hint and not guidance then tooltip = tooltip .. " " .. hint end
         values = {}

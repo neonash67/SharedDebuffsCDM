@@ -2,7 +2,7 @@
 
 Track debuff timers and stacks on your target even when another player applies or refreshes the spell. You can also track buffs other players cast on you.
 
-Shared Debuffs adds **Track Aura From** to [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)’s Cooldown Manager in WoW Forever. Choose **Any Caster** for each spell you want to track this way on your CDM buff bars or Tracking Bars.
+Shared Debuffs adds **Track Aura From** to [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)’s Cooldown Manager in WoW Forever. Choose **Any Caster** for each spell you want to track this way on your CDM buff bars, eligible cooldown icons or Tracking Bars.
 
 ![Two active Tracking Bars above CDM icons showing a debuff timer and four stacks](https://github.com/user-attachments/assets/6d1e45cf-dbc1-4a91-965d-713b852e39b1)
 
@@ -18,6 +18,10 @@ For a manual install, download the ZIP from [GitHub Releases](https://github.com
 - **Tracking Bars** — Select your bar and open **Display**. Enable **Hide When Inactive**, set **Visibility** to **Always** or **In Combat**, then choose **Track Aura From**.
 
 See the [player guide](SharedDebuffsCDM/README.txt) for grouped bars, commands and troubleshooting.
+
+## Experimental cooldown tracking
+
+On eligible Cooldowns or Utility icons, choose **Track Aura From > Any Caster** and enable Duration Text. CDM retains your own cast timers, cooldowns, and glows. The new choices are opt-in; two-caster verification is still pending for several spells. See the player guide for the complete spell list.
 
 ## Equivalent debuffs
 

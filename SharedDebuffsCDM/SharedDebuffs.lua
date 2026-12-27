@@ -34,6 +34,8 @@ S.entries = {}
 -- Viewer cooldown IDs are numeric. Custom spell choices use the same
 -- "s" + spell ID convention as CDM's buff display order.
 S.custom = {}
+S.cooldownIcons = {}
+S.cooldownStatus = {}
 S.menu = "Open EllesmereUI options to load the picker."
 local db
 local function report(arg)
@@ -78,7 +80,7 @@ local function report(arg)
             or issue.retry == "trying" and "Waiting for an eligible layout." or "Use /cdmdebuffs auto to retry."
         say(S.barName(key) .. " - " .. issue.message .. " " .. retry)
     end
-    if not next(S.entries) then
+    if not next(S.entries) and not next(S.cooldownIcons) then
         say("Icon sharing off. Right-click a tracked buff icon and choose Track Aura From.")
     end
     for cd, rec in pairs(S.entries) do
@@ -87,6 +89,15 @@ local function report(arg)
         local mode = rec.equivalent and (rec.conflict and "target, equivalent already on this bar"
             or "target + equivalents") or rec.unit
         say(label .. " (" .. mode .. ", " .. source .. ") - " .. (rec.status or "waiting for layout"))
+    end
+    for cd, selection in pairs(S.cooldownIcons) do
+        local rule = S.cooldownRule(selection)
+        if S.valid(cd) and rule then
+            local label = C_Spell.GetSpellName(rule.spell)
+            if E.IsSecret(label) or type(label) ~= "string" or label == "" then label = tostring(rule.spell) end
+            local mode = rule.equivalent and " + equivalents" or ""
+            say(label .. mode .. " (cooldown, CDM " .. cd .. ") - " .. (S.cooldownStatus[rule] or "waiting for layout"))
+        end
     end
 end
 SLASH_SHAREDDEBUFFSCDM1 = "/cdmdebuffs"
@@ -139,7 +150,63 @@ end
 -- Keep the original five-rank filter isolated
 -- from linked abilities, matching EUI_Nameplates_AuraContainers.
 local exactRanks = rankOf[7386]
--- Only pairs verified on Forever 1.60.1 (docs/DEBUFF_INTERACTIONS.md).
+-- Bind once per spell family. A cooldown's linked spells can include other
+-- effects, so only use the reviewed rank list for Any Caster.
+local cooldownByRank = {}
+local function registerCooldown(spell, style, requireTarget, ranks)
+    local rule = {spell=spell, style=style, ids={}, requireTarget=requireTarget}
+    for _, rank in ipairs(ranks or rankOf[spell] or {spell}) do
+        rule.ids[rank] = true
+        cooldownByRank[rank] = rule
+    end
+    return rule
+end
+registerCooldown(7386, "sunder")
+registerCooldown(770, "faerieFire", true)
+registerCooldown(8647, "exposeArmor", true)
+registerCooldown(120, "coneOfCold", true)
+registerCooldown(122, "frostNova", true)
+registerCooldown(853, "hammerOfJustice", true)
+registerCooldown(20066, "repentance", true)
+registerCooldown(2878, "turnUndead", true)
+-- Scare Beast is absent from RankData. Use only the three ranks on viewer 200532.
+registerCooldown(1513, "scareBeast", true, {1513, 14326, 14327})
+registerCooldown(12809, "concussionBlow", true)
+registerCooldown(1776, "gouge", true)
+registerCooldown(5116, "concussiveShot", true)
+registerCooldown(8056, "frostShock", true)
+registerCooldown(5211, "bash", true)
+
+-- Only Disarm and Riposte can opt into the experimental disarm group.
+-- Hunter effects do not claim their own cooldown slots.
+local disarmIDs = {
+    [676]=true, [14251]=true, [409495]=true, -- Disarm, Riposte, Chimera Shot - Scorpid
+    [1265054]=true, [1265055]=true, [1265056]=true, [1265057]=true, [1265058]=true, -- Mine!
+}
+local disarms, sharedDisarms = {}, {}
+for sid, style in pairs({[676]="disarm", [14251]="riposte"}) do
+    disarms[sid] = registerCooldown(sid, style, sid == 14251)
+    sharedDisarms[sid] = {spell=sid, style=style .. "Equivalents", equivalent=true, ids=disarmIDs}
+end
+function S.cooldownSpell(sid)
+    local rule = valid(sid) and cooldownByRank[sid]
+    if rule then return rule.spell end
+end
+function S.cooldownEquivalents(sid)
+    return valid(sid) and sharedDisarms[sid] or nil
+end
+-- Ordinary choices keep the original numeric spell ID in SavedVariables.
+function S.cooldownRule(selection)
+    if secret(selection) then return end
+    if type(selection) == "table" then
+        if not secret(selection.equivalent) and selection.equivalent == true then
+            return S.cooldownEquivalents(selection.sid)
+        end
+    elseif valid(selection) then
+        return cooldownByRank[selection]
+    end
+end
+-- See docs/DEBUFF_INTERACTIONS.md for replacement evidence and trials.
 -- Index configured spells separately from the harmful auras they produce.
 -- In particular, a channel on the player is never an enemy debuff.
 local bySpell = {}
@@ -165,22 +232,31 @@ pair(family(6343), family(16914, {1278965, 1278968, 1278759}))
 pair(family(116), family(120)) -- Frostbolt / Cone of Cold
 -- Only Hamstring rank 3 matches Piercing Howl's 50% slow.
 pair(family(7373, nil, {7373}), family(12323))
+for sid, rule in pairs(disarms) do
+    bySpell[sid] = {id=sid, ids=rule.ids, candidates=disarmIDs, signature="disarms:" .. sid}
+end
 
 function S.pairMember(sid)
     return valid(sid) and bySpell[sid] or nil
 end
 function S.equivalent(sid)
     local member = S.pairMember(sid)
-    return member and member.partner.id or nil
+    return member and member.partner and member.partner.id or nil
 end
 function S.pairConflict(sid, other)
     local member = S.pairMember(sid)
     if not member or not valid(other) then return false end
+    if not member.partner then return member.candidates[other] and not member.ids[other] end
     -- An ordinary lower-rank Hamstring slot still covers rank 3.
     local ranks = rankOf[member.partner.id]
     return bySpell[other] == member.partner or (ranks ~= nil and rankOf[other] == ranks)
 end
 function S.equivalentHint(sid)
+    if valid(sid) and sid == 676 then
+        return "Experimental. Also tracks Riposte, Chimera Shot - Scorpid and the bird of prey's Mine! on your enemy."
+    elseif valid(sid) and sid == 14251 then
+        return "Experimental. Also tracks warrior Disarm, Chimera Shot - Scorpid and the bird of prey's Mine! on your enemy."
+    end
     local id = S.equivalent(sid)
     local partner = id and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
     if not secret(partner) and type(partner) == "string" and partner ~= "" then
@@ -319,6 +395,41 @@ function S.info(cd)
     end
 end
 
+function S.cooldownIconEligible(cd, sid, key)
+    local rule = valid(sid) and cooldownByRank[sid]
+    if not valid(cd) or not rule or secret(key) or type(key) ~= "string" then return false end
+    local bd = ns.barDataByKey[key]
+    if not S.eligible(bd) or (bd.barType ~= "cooldowns" and bd.barType ~= "utility") then return false end
+    local info = S.info(cd)
+    if not info or S.cooldownSpell(info.spellID) ~= rule.spell then return false end
+    -- Offline predictions cannot establish live aura metadata. Keep the
+    -- observed Sunder and Disarm behavior on clients with incomplete data.
+    if rule.requireTarget then
+        if secret(info.hasAura) or info.hasAura ~= true
+            or secret(info.selfAura) or info.selfAura ~= false then return false end
+        local category = info.category
+        if secret(category) or (category ~= nil and category ~= 0 and category ~= 1) then return false end
+    end
+    local flags = info.flags
+    if secret(flags) then return false end
+    if flags ~= nil and flags ~= 0 then
+        local hideAura = Enum and Enum.CooldownSetSpellFlags and Enum.CooldownSetSpellFlags.HideAura
+        if not valid(flags) or not valid(hideAura) or not bit or not bit.band or bit.band(flags, hideAura) ~= 0 then
+            return false
+        end
+    end
+    local ok, data = pcall(ns.GetBarSpellData, key)
+    if not ok or secret(data) or type(data) ~= "table" then return false end
+    -- CDM treats unmarked legacy hosted buffs as the plain slot.
+    if data.hostedBuffSpellIDs and data.hostedBuffSpellIDs[sid]
+        and not (ns.ListHasHostedMarker and data.assignedSpells
+            and ns.ListHasHostedMarker(data.assignedSpells, sid)) then return false end
+    return not ((data.customSpellIDs and data.customSpellIDs[sid])
+        or (data.customSpellDurations and data.customSpellDurations[sid])
+        or (data.customSpellGroups and data.customSpellGroups[sid])
+        or (data.spellDurations and (data.spellDurations[sid] or 0) > 0))
+end
+
 -- Combine public CDM data and the generated ranks. Only expand IDs
 -- supplied directly by the viewer, never a chain of inferred links.
 local function expand(ids, id)
@@ -451,10 +562,23 @@ function S.choose(cd, sid, unit, key)
     S.syncTracking()
     ns.QueueReanchor()
 end
+function S.chooseCooldown(cd, sid, enabled, key, equivalent)
+    if not S.ready or S.failed or secret(enabled) or type(enabled) ~= "boolean" then return end
+    local blocked = S.barEditBlock()
+    if blocked then say(blocked); return end
+    if not S.cooldownIconEligible(cd, sid, key) then return end
+    if secret(equivalent) or (equivalent and (equivalent ~= true or not S.cooldownEquivalents(sid))) then return end
+    local selection = equivalent and {sid=sid, equivalent=true} or sid
+    S.cooldownIcons[cd] = enabled and selection or nil
+    db.cooldownIcons = next(S.cooldownIcons) and S.cooldownIcons or nil
+    S.syncTracking()
+    ns.QueueReanchor()
+end
 function S.reset()
     if S.stopFlow then S.stopFlow() end
     S.fixed = false
     for cd in pairs(S.entries) do deactivate(cd) end
+    wipe(S.cooldownIcons)
     local bars = db.bars
     wipe(db)
     db.bars = bars
@@ -475,6 +599,13 @@ load:SetScript("OnEvent", function(self, _, addon)
     if type(SharedDebuffsCDMDB) ~= "table" then SharedDebuffsCDMDB = {} end
     db = SharedDebuffsCDMDB
     S.fixed = db.layout == "fixed"
+    local cooldowns = db.cooldownIcons
+    if not secret(cooldowns) and type(cooldowns) == "table" then
+        for cd, selection in pairs(cooldowns) do
+            if valid(cd) and S.cooldownRule(selection) then S.cooldownIcons[cd] = selection end
+        end
+    end
+    db.cooldownIcons = next(S.cooldownIcons) and S.cooldownIcons or nil
     for cd, rule in pairs(db) do
         if type(rule) == "table" and valid(rule.sid) and (valid(cd) or cd == "s" .. rule.sid)
             and (rule.unit == "player" or rule.unit == "target")

@@ -5,6 +5,10 @@ local _, S = ...
 if S.failed then return end
 local E, ns, valid = EllesmereUI, S.ns, S.valid
 local secret = E.IsSecret
+local function spellPreview(anchor)
+    local item, tooltipItem = anchor._previewItemID, anchor._previewTipItemID
+    return not secret(item) and not secret(tooltipItem) and not item and not tooltipItem
+end
 local function catalogueID(sid)
     -- Extra buff bars and hosted spells may have just a rank in the preview.
     -- Only accept an unambiguous match in the tracked icon catalogue.
@@ -34,35 +38,68 @@ local function catalogueID(sid)
     return found
 end
 
+local function cooldownCatalogueID(spell)
+    local found
+    local function collect(entries)
+        for _, item in ipairs(entries or {}) do
+            if S.cooldownSpell(item.sid) == spell then
+                if not valid(item.cdID) or (found and found ~= item.cdID) then return false end
+                found = item.cdID
+            end
+        end
+        return true
+    end
+    if ns.EnumerateCDMViewerSpells and not collect(ns.EnumerateCDMViewerSpells(false)) then return end
+    if ns.EnumerateCDMSettingsCatalog and not collect(ns.EnumerateCDMSettingsCatalog(ns.CDM_ICON_CD_CATS)) then return end
+    return found
+end
+
 local function extend(anchor, key, index, _, __, settingsOnly)
-    if not settingsOnly or not anchor or not index or not S.ready or S.failed or S.barEditBlock() then return end
+    if not settingsOnly or not anchor or not index or not S.ready or S.failed or S.barEditBlock()
+        or secret(key) or type(key) ~= "string" then return end
     local env = ns._CDMO_OptEnv
     local menu = env and env.optState and env.optState._spellPickerMenu
     if not menu or not menu:IsShown() or menu._anchorFrame ~= anchor then return end
     local bd = ns.barDataByKey[key]
-    if not S.eligible(bd) or (bd.barType ~= "buffs" and not anchor._previewHostedBuff) then return end
+    if not S.eligible(bd) then return end
+    local hosted = anchor._previewHostedBuff
+    if secret(hosted) then return end
+    local cooldown = bd.barType ~= "buffs" and not hosted
     local sid = anchor._previewSpellID
-    if not valid(sid) or anchor._previewItemID or anchor._previewTipItemID then return end
-    local data = ns.GetBarSpellData(key)
-    if data and data.spellDurations and (data.spellDurations[sid] or 0) > 0 then return end
+    if not valid(sid) or not spellPreview(anchor) then return end
     local previewCD = anchor._previewCdID
     if secret(previewCD) then return end
-    local custom = data and data.customSpellIDs and data.customSpellIDs[sid]
-    local cd, unit, info
-    if custom then
-        -- No viewer metadata. Let the player choose the aura's unit explicitly.
-        if bd.barType ~= "buffs" or valid(previewCD) or not S.isCustomAura(data, sid) then return end
-        cd = "s" .. sid
+    local custom, cd, unit, info, saved, active, spell
+    local inferred = cooldown and previewCD == nil
+    if cooldown then
+        spell = S.cooldownSpell(sid)
+        if not spell then return end
+        -- Plain cooldown previews carry only the spell ID on CDM 10.2.3.
+        cd, unit = previewCD, "target"
+        if inferred then cd = cooldownCatalogueID(spell) end
+        if not S.cooldownIconEligible(cd, sid, key) then return end
+        saved = S.cooldownIcons[cd]
+        local rule = S.cooldownRule(saved)
+        if rule and rule.spell == spell then active = rule end
     else
-        cd = valid(previewCD) and previewCD or catalogueID(sid)
-        if not valid(cd) then return end
-        info = S.info(cd)
-        unit = S.unitOf(info, sid)
+        local data = ns.GetBarSpellData(key)
+        if data and data.spellDurations and (data.spellDurations[sid] or 0) > 0 then return end
+        custom = data and data.customSpellIDs and data.customSpellIDs[sid]
+        if custom then
+            -- No viewer metadata. Let the player choose the aura's unit explicitly.
+            if bd.barType ~= "buffs" or valid(previewCD) or not S.isCustomAura(data, sid) then return end
+            cd = "s" .. sid
+        else
+            cd = valid(previewCD) and previewCD or catalogueID(sid)
+            if not valid(cd) then return end
+            info = S.info(cd)
+            unit = S.unitOf(info, sid)
+        end
+        saved, active = S.savedIcon(cd), S.entries[cd]
     end
     local native = S.needsNativeTimer(info, sid)
-    local saved = S.savedIcon(cd)
     if native and not saved then return end
-    local member = not native and S.pairMember(sid)
+    local member = not native and (not cooldown or S.cooldownEquivalents(spell)) and S.pairMember(sid)
     local paired = member and (unit ~= "player" or not member.ids[sid])
     local make, generation = E._Pool.CreateFrame, E._Pool.Gen
     local anchorGen = menu._anchorGen
@@ -86,17 +123,22 @@ local function extend(anchor, key, index, _, __, settingsOnly)
         hl:SetColorTexture(1,1,1,E.DD_ITEM_HL_A or .08)
         return row
     end
-    local active = S.entries[cd]
-    local activeChoice = active and (active.equivalent and "equivalent" or active.unit)
+    local activeChoice
+    if active then activeChoice = active.equivalent and "equivalent" or (cooldown and unit or active.unit) end
     -- EUI can dress the same button for another spell while this menu is open.
     local function current()
-        return not S.failed and menu:IsShown() and menu._anchorFrame == anchor
-            and (not generation or generation(anchor) == anchorGen) and S.entries[cd] == active
-            and S.savedIcon(cd) == saved
-            and valid(anchor._previewSpellID) and anchor._previewSpellID == sid
-            and not secret(anchor._previewCdID) and anchor._previewCdID == previewCD
+        if S.failed or not menu:IsShown() or menu._anchorFrame ~= anchor
+            or (generation and generation(anchor) ~= anchorGen)
+            or not valid(anchor._previewSpellID) or anchor._previewSpellID ~= sid
+            or secret(anchor._previewCdID) or anchor._previewCdID ~= previewCD then return false end
+        if cooldown then
+            local selection, hostedNow = S.cooldownIcons[cd], anchor._previewHostedBuff
+            return env.optState._spellPickerMenu == menu and not secret(hostedNow) and not hostedNow and spellPreview(anchor)
+                and selection == saved
+        end
+        return S.entries[cd] == active and S.savedIcon(cd) == saved
     end
-    local main = button(menu, height - 4, "Track Aura From", active ~= nil)
+    local main = button(menu, height - 4, "Track Aura From", not not active)
     local arrow = main:CreateTexture(nil, "ARTWORK")
     arrow:SetSize(10,10)
     arrow:SetPoint("RIGHT", main, "RIGHT", -8, 0)
@@ -143,10 +185,21 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                     dot:SetColorTexture(r,g,b,1)
                 end
                 row:SetScript("OnClick", function()
-                    if not current() then return end
+                    if not current() or (cooldown and (menu._openSub ~= sub or not sub:IsShown())) then return end
                     menu:Hide()
                     if InCombatLockdown() then S.say("Change tracking out of combat."); return end
                     if chosen then return end
+                    if cooldown then
+                        if inferred then
+                            local ok, fresh = pcall(cooldownCatalogueID, spell)
+                            if not ok or fresh ~= cd then
+                                S.say("Could not confirm the tracked spell. Reopen its menu.")
+                                return
+                            end
+                        end
+                        S.chooseCooldown(cd, sid, choice ~= nil, key, choice == "equivalent")
+                        return
+                    end
                     -- The catalogue can change while the menu stays open.
                     -- Recheck an inferred ID only when saving a selection.
                     if not custom and not valid(previewCD) then

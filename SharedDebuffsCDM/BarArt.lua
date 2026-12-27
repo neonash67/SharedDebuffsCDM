@@ -122,6 +122,9 @@ end
 -- Slots don't contribute to group layout. Nothing reads the active spell,
 -- button visibility or a restricted frame's dimensions.
 function S.addBarNames(slot)
+    -- Disarm uses one label for all sources. The game chooses the icon
+    -- and duration, even if several candidates turn out to coexist.
+    if not slot.member.partner then return end
     local cfg, container = slot.cfg, slot.container
     local pos = namePosition(cfg)
     if not pos or (cfg.customName and cfg.customName ~= "") then return end

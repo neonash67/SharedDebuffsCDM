@@ -1,4 +1,4 @@
-Shared Debuffs 1.1.1 | WoW Forever
+Shared Debuffs 1.2.0 | WoW Forever
 Shared Debuffs for EllesmereUI CDM
 
 Track debuffs on your target and buffs on yourself even when another
@@ -8,6 +8,59 @@ never adds together separate copies of a debuff.
 
 Requires EllesmereUI and EllesmereUICooldownManager. Tested offline
 with CDM 10.2.3 and WoW Forever interface 16001.
+
+NEW COOLDOWN ICONS (EXPERIMENTAL PREVIEW)
+
+1.2.0 adds Repentance, Turn Undead, Scare Beast, Concussion Blow and
+Gouge. Sharing starts off for each new spell. Judgement and Thunder Clap
+keep their native cooldown displays.
+
+Choose Track Aura From > Any Caster on these native CDM icons to see
+another player's remaining debuff time on your selected enemy.
+
+- Druid - Faerie Fire (caster ranks) and Bash
+- Hunter - Concussive Shot and Scare Beast
+- Mage - Cone of Cold and Frost Nova
+- Paladin - Hammer of Justice, Repentance and Turn Undead
+- Rogue - Expose Armor and Gouge
+- Shaman - Frost Shock
+- Warrior - Concussion Blow
+
+Each cooldown follows only ranks of that spell. Expose Armor ignores
+Sunder Armor and Cone of Cold ignores Frostbolt on cooldown icons.
+Buffs and Tracking Bars keep their separate choices.
+
+Two-caster behavior still needs confirmation for Bash, Concussion Blow,
+Expose Armor, Gouge, Repentance, Scare Beast and Turn Undead.
+The Frost Shock trial is based on one observed replacement candidate.
+
+DISARM AND RIPOSTE
+
+On warrior Disarm or rogue Riposte, choose Track Aura From separately
+for the Buffs icon, aura Tracking Bar and eligible cooldown icon.
+Any Caster follows the selected spell from any caster. Any Caster +
+Equivalents follows both spells, hunter Chimera Shot - Scorpid and
+the bird of prey pet's Mine! The bar keeps your chosen spell name
+or custom label while the icon and duration follow the active aura.
+
+The game selects one matching aura. Whether different disarms can overlap
+on the same enemy still needs live testing.
+
+COOLDOWN ICONS
+
+Optional Diagnostics 0.1.0d can record Sunder placement changes, binding
+failures and recovery in Detail mode. Use /sddiag mark to flag a problem.
+
+Right-click Sunder Armor, Disarm, Riposte or one of the spells above
+in Cooldowns or Utility. Riposte and the new spells require CDM to report
+a target aura. Entries that hide aura tracking are excluded.
+Choose Track Aura From, enable Duration Text and target an enemy.
+The upper-left number shows another caster's duration. CDM handles your
+own casts, spell cooldown, global cooldown, glows and spell availability.
+Sunder's cooldown icon tracks Sunder Armor alone.
+
+Choose My Casts Only to turn it off. This setting is independent of the
+Buffs icon and Tracking Bar choices. Use /cdmdebuffs to check its status.
 
 CHANGES IN 1.1.1
 
@@ -31,8 +84,9 @@ CHANGES IN 1.1.0
 
 EQUIVALENT DEBUFFS (EXPERIMENTAL)
 
-Choose Track Aura From > Any Caster + Equivalents on an icon or Tracking
-Bar to follow either debuff in one slot. This works in both directions.
+Choose Track Aura From > Any Caster + Equivalents on a Buffs icon or
+Tracking Bar to follow either debuff in one slot. These pairs work in
+both directions.
 
 - Sunder Armor and Expose Armor
 - Thunder Clap and Hurricane (the slow on your enemy)
@@ -74,16 +128,19 @@ FIRST RELEASE - 1.0.0
 INSTALL OR UPDATE
 
 1. Close WoW. Keep EllesmereUI and its Cooldown Manager installed.
-2. Extract SharedDebuffsCDM-1.1.1.zip into _forever_\Interface\AddOns.
+2. Extract SharedDebuffsCDM-1.2.0.zip into _forever_\Interface\AddOns.
    Check that SharedDebuffsCDM\SharedDebuffsCDM.toc is directly under
    AddOns. To upgrade, replace only the SharedDebuffsCDM folder.
    Leave your WTF folder intact to keep saved choices.
 3. Enable Shared Debuffs for EllesmereUI CDM at character selection.
    Configure sharing outside combat. Close CDM options to see live auras.
 
-Upgrading from 1.1.0 keeps your saved choices. To roll back, close WoW
-and replace the addon folder with the copy from SharedDebuffsCDM-1.1.0.zip.
-That version can apply old sharing choices for linked timers again.
+To return to 1.2.0i, close WoW and restore the addon folder from
+SharedDebuffsCDM-1.2.0i.zip. The five new cooldown choices will be lost.
+To return to the warrior-only preview, switch Riposte to My Casts Only
+and reset its Tracking Bar source before restoring the 1.2.0g folder.
+Upgrading from 1.1.1 keeps your saved choices. To roll back, close WoW
+and replace the addon folder with the copy from SharedDebuffsCDM-1.1.1.zip.
 
 If you need to roll back further to 1.0.1, first switch
 paired Tracking Bars to Any Caster (Target) in each profile and spec you

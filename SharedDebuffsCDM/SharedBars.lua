@@ -163,6 +163,39 @@ local function interpolation()
     return smooth and smooth.buffs == false and mode.Immediate or mode.ExponentialEaseOut
 end
 
+-- AuraKit's icon formatter caps tenths at 59 seconds. Tracking Bars allow
+-- 1-120. Cache only engine rules, never a binding or the aura duration.
+local decimalRules = {}
+local function decimalFormatter(value)
+    local rounding = Enum.NumericRuleFormatRounding
+    if not (C_StringUtil and C_StringUtil.CreateNumericRuleFormatter
+        and rounding and rounding.Up and rounding.Nearest) then return end
+    local threshold = ns.TBBDecimalThreshold and ns.TBBDecimalThreshold(value)
+        or math.max(1, math.min(120, math.floor((tonumber(value) or 5) + 0.5)))
+    if decimalRules[threshold] ~= nil then return decimalRules[threshold] end
+
+    local points = {{threshold=0, format="%.1f", rounding=rounding.Nearest}}
+    local function band(start, format, components)
+        points[#points+1] = {threshold=start, format=format, step=1,
+            rounding=rounding.Up, components=components}
+    end
+    if threshold <= 59 then band(threshold, "%d") end
+    -- Follow the CDM clock boundaries, including rounding up to a new unit.
+    band(math.max(59, threshold) + 0.0001, "%d:%02d", {{div=60}, {mod=60}})
+    band(3599.0001, "%dh", {{div=3600}})
+    band(86399.0001, "%dd", {{div=86400}})
+    local formatter = C_StringUtil.CreateNumericRuleFormatter()
+    decimalRules[threshold] = pcall(formatter.SetBreakpoints, formatter, points) and formatter or false
+    return decimalRules[threshold]
+end
+
+local function timerOptions(cfg)
+    if not AK.BuildDurationTextOpts then return end
+    local decimal = cfg.timerDecimals and decimalFormatter(cfg.timerDecimalThreshold)
+    local formatter = decimal or (AK.GetDurationFormatter and AK.GetDurationFormatter(false))
+    if formatter then return AK.BuildDurationTextOpts(formatter, nil, decimal and 0.05 or 0.1) end
+end
+
 local function bind(slot, button)
     if button.SetMouseClickEnabled then button:SetMouseClickEnabled(false) end
     if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(false) end
@@ -178,7 +211,10 @@ local function bind(slot, button)
         if Enum.StatusBarTimerDirection then opts.direction = Enum.StatusBarTimerDirection.RemainingTime end
         button:SetDurationBar(sb, opts)
     end
-    if timer then assert(AK.SetDurationTextSafe(button, timer, {})) end
+    if timer then
+        local ok, options = pcall(timerOptions, cfg)
+        assert(AK.SetDurationTextSafe(button, timer, ok and options or {}))
+    end
     if stacks then button:SetApplicationCount(stacks, {}) end
     slot.art[button] = {fill=sb, background=bg}
 end
@@ -200,9 +236,9 @@ local function rememberArt(slot, cfg)
     slot.gradientB, slot.gradientA = c and c.b, c and c.a
 end
 
-local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode, member)
+local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode, member, others)
     local slot = {bar=bar, proxy=proxy, cfg=cfg, unit=unit, w=w, h=h, signature=signature, building=true,
-        flow=grow ~= nil, combatOnly=S.barCombatOnly(cfg), member=member,
+        flow=grow ~= nil, combatOnly=S.barCombatOnly(cfg), member=member, others=others,
         interpolation=mode, snapshot={}, art={}}
     rememberArt(slot, cfg)
     slots[index] = slot
@@ -217,13 +253,15 @@ local function newSlot(index, bar, cfg, unit, proxy, w, h, ids, signature, grow,
         if not ok then S.recordError("Tracking Bar display", err) end
         if not slot.building then watcher:Show() end
     end
+    local filters = {includeSpellIDs=ids}
+    if others then filters.isFromPlayerOrPlayerPet = false end
     if grow then
-        S.createBarFlow(slot, ids, init, grow, gap)
+        S.createBarFlow(slot, filters, init, grow, gap)
     else
         slot.container = AK.CreateContainerShell(proxy, {point={"CENTER", proxy, "CENTER"}})
         if member then S.addBarNames(slot) end
         AK.AddSlotToContainer(slot.container, {
-            key="shared", style=style, candidateFilters={includeSpellIDs=ids},
+            key="shared", style=style, candidateFilters=filters,
             filter={unit == "target" and "HARMFUL" or "HELPFUL"}, extraInit=init,
         })
         AK.FinishContainer(slot.container, unit)
@@ -375,7 +413,7 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode)
     local proxy, slot = proxies[index], slots[index]
     local member, ids, signature = rect.member, rect.ids, rect.signature
     if slot and (slot.bar ~= bar or slot.unit ~= unit or slot.w ~= w or slot.h ~= h
-        or slot.flow ~= (grow ~= nil) or slot.signature ~= signature or slot.member ~= member
+        or slot.flow ~= (grow ~= nil) or slot.signature ~= signature or slot.member ~= member or slot.others ~= rect.others
         or (slot.interpolation ~= mode and not InCombatLockdown())
         or proxy:GetFrameStrata() ~= bar:GetFrameStrata() or not reuseArt(slot,cfg)) then
         release(index)
@@ -394,7 +432,7 @@ local function prepare(index, cfg, unit, grow, gap, rect, mode)
         proxy:SetFrameLevel(bar:GetFrameLevel() + 12)
         -- A failed label registration can leave permanent engine frames.
         -- Reuse the binding failure path and retry only on an explicit edit.
-        local ok, created = pcall(newSlot, index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode, member)
+        local ok, created = pcall(newSlot, index, bar, cfg, unit, proxy, w, h, ids, signature, grow, gap, mode, member, rect.others)
         if not ok then
             rejected[cfg] = true
             S.recordError("Tracking Bar binding", created)
@@ -431,14 +469,17 @@ end
 local function sync(members, bars, claimed)
     local first = members[1]
     local grow, gap, unit, combatOnly
-    local equivalents
+    local equivalents, others
     for _,index in ipairs(members) do
         local cfg = bars[index]
-        local source, why, paired = S.barSource(cfg, index)
+        local source, why, paired, excludeMine = S.barSource(cfg, index)
         if not source then return why or "CDM default until all enabled group members use the same source" end
         if paired then
             equivalents = equivalents or {}
             equivalents[index] = assert(S.pairMember(cfg.spellID))
+        elseif excludeMine then
+            others = others or {}
+            others[index] = true
         end
         if rejected[cfg] then return failed end
         if S.barShowsTimer(cfg) and type(AK.SetDurationTextSafe) ~= "function" then
@@ -465,6 +506,7 @@ local function sync(members, bars, claimed)
         local rect, why, pending = measure(index, anchor)
         if not rect then return why, pending end
         rect.member = equivalents and equivalents[index]
+        rect.others = others and others[index]
         local reason = resolveFilter(index, bars[index], rect, claimed)
         if reason then return reason end
         -- All members use the same unit. Compare actual aura filters before

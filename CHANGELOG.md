@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- Extended cooldown tracking (Beta) offers your debuffs and other playersâ€™ debuffs for Thunder Clap and Mortal Strike, and your own debuffs for Blast Wave and Stormstrike.
+- Choose Separate Timers, Cooldown Priority or Debuff Priority on supported cooldown icons. Sunder Armor can also show the targetâ€™s stack count.
+- Added War Stomp to cooldown sharing. Concussion Blow cooldown sharing is inactive because casts can overlap. Disarm and Riposte cooldown icons follow the selected spell.
+- On Buffs icons and aura Tracking Bars, Any Caster + Related Effects follows one matching disarm, stun or taunt from a supported group. Disarm tracking covers Disarm, Riposte, Chimera Shot â€“ Scorpid and the pet ability Mine! Stuns cover Hammer of Justice, Kidney Shot, Bash, Concussion Blow and War Stomp. Taunts cover Taunt, Growl, Mocking Blow, Challenging Shout and Challenging Roar.
+- Tracking Bars now support decimals, a decimal threshold and Other Players Only. Shared timers display whole seconds without a suffix.
+- The Shared Debuffs menu explains unavailable tracking. Hold Shift for details and use Report Spell Issue where available to copy a report. Use /sdb for the command window.
+- Updated compatibility with EllesmereUI 10.2.5, including cooldown overflow and spec visibility. New tracking options start off.
+
 ## 1.2.0
 
 - Beta, opt-in **Any Caster** tracking on eligible CDM Cooldowns and Utility icons: Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow.

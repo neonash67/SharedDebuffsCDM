@@ -2,7 +2,7 @@ if EUI_CLIENT_BLOCKED then return end
 local _, S = ...
 local E = EllesmereUI
 
-local unavailable = "To edit this setting, set Track Aura From to CDM Default."
+local unavailable = "To edit this setting, set Shared Debuffs to CDM Default."
 local thresholds = {
     ["Enable Stack Threshold"] = "toggle",
     ["Stack Threshold"] = "slider",
@@ -142,14 +142,12 @@ function S.installBarLocks(isPage, locked)
             if unsupported or (opts.show and slot(region, "Enable Stack Threshold")) then
                 opts = disable(opts, locked)
             end
-            if opts.rows and (unsupported or (opts.title == "Duration Text Settings" and slot(region, "Duration Text"))) then
+            if opts.rows and unsupported then
                 local original = opts.rows
                 opts = copy(opts)
                 opts.rows = copy(original)
                 for index, row in ipairs(original) do
-                    if unsupported or row.label == "Decimals" or row.label == "Decimal Threshold" then
-                        opts.rows[index] = disable(row, locked)
-                    end
+                    opts.rows[index] = disable(row, locked)
                 end
             end
         end

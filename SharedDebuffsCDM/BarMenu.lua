@@ -6,7 +6,7 @@ if S.failed then return end
 local E, ns = EllesmereUI, S.ns
 local module, page = "EllesmereUICooldownManager", "Tracking Bars"
 local installed, waiting, current
-local warning = "Tracking Bars menu unavailable. Use /cdmdebuffs bars."
+local warning = "Tracking Bars menu unavailable. Use /sdb bars."
 local function isPage()
     if S.failed or E._prebuilding then return false end
     if E._buildingModule or E._buildingPage then
@@ -66,18 +66,19 @@ local function makeRow(ctx, W, parent, y)
     local selected, reason = state(ctx)
     local guidance = (selected == "equivalent" and reason) or S.barGuidance(ctx.cfg, ctx.index)
     local tooltip = guidance and (guidance .. ".")
-        or "Target tracks enemy debuffs. Player tracks buffs on you. Use the same source across a group."
-    local values, order = S.barSourceLabels, {"default", "target", "player"}
+        or "Target tracks enemy debuffs. Other Players Only excludes debuffs from you and your pet. "
+            .. "Player tracks buffs on you. Group bars must all track the target or all track you."
+    local values, order = S.barSourceLabels, {"default", "target", "others", "player"}
     if selected == "equivalent" or S.pairMember(ctx.spell) then
         local hint = S.equivalentHint(ctx.spell)
         if hint and not guidance then tooltip = tooltip .. " " .. hint end
         values = {}
         for key, label in pairs(S.barSourceLabels) do values[key] = label end
-        values.equivalent = S.equivalentLabel
-        order = {"default", "target", "equivalent", "player"}
+        values.equivalent = S.groupLabel(ctx.spell)
+        order = {"default", "target", "others", "equivalent", "player"}
     end
     local row, height = W:DualRow(parent, y, {
-        type="dropdown", text="Track Aura From", dropdownWidth=ctx.width,
+        type="dropdown", text="Shared Debuffs", dropdownWidth=ctx.width,
         values=values, order=order, noCapture=true, rawTooltip=true,
         tooltip=tooltip,
         disabled=function() return blocked(ctx) ~= nil end,
@@ -92,9 +93,9 @@ local function makeRow(ctx, W, parent, y)
             if S.setBarChoice(ctx.cfg, choice) and choice ~= "default" then
                 local reason = S.barGuidance(ctx.cfg, ctx.index)
                 if reason then
-                    S.say(reason .. ".")
+                    S.say(reason .. ".", "warning")
                 elseif conflict and S.barSource(ctx.cfg, ctx.index) then
-                    S.say("Group source and visibility now match. Close options and use /cdmdebuffs bars to check sharing.")
+                    S.say("Group source and visibility now match. Close options and use /sdb bars to check sharing.")
                 end
             end
         end,
@@ -132,7 +133,7 @@ local function extend(original, W, parent, y, opts, right, ...)
     for k,v in pairs(opts) do options[k] = v end
     if not opts.disabledFn then
         options.disabledFn = function() return current == ctx and locked() end
-        options.disabledTooltip = "To change Visibility, set Track Aura From to CDM Default."
+        options.disabledTooltip = "To change Visibility, set Shared Debuffs to CDM Default."
         options.rawTooltip = true
     end
     local row, height = original(W, parent, y, options, right, ...)

@@ -36,7 +36,7 @@ local function point(slot, previous, direction, gap)
     return direction.start, slot.proxy, direction.start, x * offset, y * offset
 end
 
-function S.createBarFlow(slot, ids, init, grow, gap)
+function S.createBarFlow(slot, filters, init, grow, gap)
     local direction = assert(directions[grow], "Invalid Tracking Bar growth direction")
     local horizontal = direction.x ~= 0
     local size = layout(slot, horizontal, gap)
@@ -48,7 +48,7 @@ function S.createBarFlow(slot, ids, init, grow, gap)
     AK.AddGroupToContainer(container, {
         key=key, style="SharedDebuffsCDM_Bar", extraInit=init, maxFrameCount=1,
         filter={slot.unit == "target" and "HARMFUL" or "HELPFUL"},
-        candidateFilters={includeSpellIDs=ids}, layout=size,
+        candidateFilters=filters, layout=size,
     })
     AK.FinishContainer(container, slot.unit)
     slot.flowHorizontal, slot.flowGap = horizontal, gap

@@ -21,7 +21,7 @@ See the [player guide](SharedDebuffsCDM/README.txt) for grouped bars, commands a
 
 ## Experimental cooldown tracking
 
-On eligible Cooldowns or Utility icons, choose **Track Aura From > Any Caster** and enable Duration Text. CDM retains your own cast timers, cooldowns, and glows. The new choices are opt-in; two-caster verification is still pending for several spells. See the player guide for the complete spell list.
+On eligible Cooldowns or Utility icons, choose **Track Aura From > Any Caster** and enable Duration Text. CDM retains your own cast timers, cooldowns, and glows. The new choices are opt-in; two-caster verification is still pending for several spells. The supported icons are Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow. Judgement and Thunder Clap retain their native cooldown displays. See the player guide for setup.
 
 ## Equivalent debuffs
 
@@ -31,6 +31,8 @@ Choose **Any Caster + Equivalents** under **Track Aura From** to show whichever 
 - **Thunder Clap / Hurricane** — If a druid’s Hurricane replaces Thunder Clap’s attack speed slow, the slot follows Hurricane’s debuff on that enemy. If Thunder Clap replaces it, the slot switches back.
 
 Also supported: **Frostbolt / Cone of Cold** and **Hamstring (rank 3 only) / Piercing Howl**.
+
+**New in 1.2.0:** Disarm and Riposte can also track equivalent disarms, including Chimera Shot - Scorpid and the bird-of-prey pet's Mine!, on eligible cooldown icons, Buffs icons and aura Tracking Bars. Cross-class replacement needs live verification. WoW chooses one matching aura; separate stacks are never added together.
 
 Know two debuffs that replace each other or are exclusive? Suggest them in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues).
 

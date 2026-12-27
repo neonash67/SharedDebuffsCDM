@@ -32,7 +32,7 @@ Choose **Any Caster + Equivalents** under **Track Aura From** to show whichever 
 
 Also supported: **Frostbolt / Cone of Cold** and **Hamstring (rank 3 only) / Piercing Howl**.
 
-**New in 1.2.0:** Disarm and Riposte can also track equivalent disarms, including Chimera Shot - Scorpid and the bird-of-prey pet's Mine!, on eligible cooldown icons, Buffs icons and aura Tracking Bars. Cross-class replacement needs live verification. WoW chooses one matching aura; separate stacks are never added together.
+**New in 1.2.0:** Disarm and Riposte can also track equivalent disarms, including Chimera Shot - Scorpid and the bird-of-prey pet's Mine!
 
 Know two debuffs that replace each other or are exclusive? Suggest them in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues).
 

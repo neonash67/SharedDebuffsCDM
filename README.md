@@ -34,13 +34,13 @@ Also supported: **Frostbolt / Cone of Cold** and **Hamstring (rank 3 only) / Pie
 
 **New in 1.2.0:** Disarm and Riposte can also track equivalent disarms, including Chimera Shot - Scorpid and the bird-of-prey pet's Mine!
 
-Know two debuffs that replace each other or are exclusive? Suggest them in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues).
-
 ![CDM row with Expose Armor in the second slot, showing 17 seconds and no stack count](images/expose-armor-preview.png)
 
 *Example of equivalent tracking when Expose Armor replaces Sunder Armor. The same slot shows Expose Armor’s icon and remaining time.*
 
-## Reporting a problem
+## Feedback and support
+
+Have an idea for a new feature or improvement, or spotted a bug? Share your feedback in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues).
 
 Open a GitHub issue with your Shared Debuffs and EllesmereUI versions, the spell, whether you used an icon or a Tracking Bar, and what happened. Include the first Lua error if you saw one.
 

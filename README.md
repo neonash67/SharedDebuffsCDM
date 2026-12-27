@@ -31,7 +31,7 @@ See the release notes for the supported equivalent groups.
 
 ![CDM row showing an equivalent debuff timer in the second slot](images/expose-armor-preview.png)
 
-*Example of equivalent tracking when Expose Armor replaces Sunder Armor. The same slot shows Expose Armor’s icon and remaining time.*
+*Example of equivalent tracking: the same slot follows the active debuff's icon and remaining time.*
 
 ## Feedback and support
 

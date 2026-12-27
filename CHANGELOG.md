@@ -5,6 +5,7 @@
 - Beta, opt-in **Any Caster** tracking on eligible CDM Cooldowns and Utility icons: Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow.
 - Native cooldowns, global cooldowns, glows and personal casts remain under CDM control. Cooldown tracking is separate from Buffs and Tracking Bars. Judgement and Thunder Clap keep native cooldown displays.
 - Beta Disarm/Riposte equivalent tracking also covers Chimera Shot - Scorpid and the bird-of-prey pet's Mine!
+- Existing equivalent pairs remain supported: Sunder Armor / Expose Armor, Thunder Clap / Hurricane, Frostbolt / Cone of Cold, and Hamstring (rank 3 only) / Piercing Howl.
 - Sharing starts off for the new choices; existing settings carry forward.
 
 ## 1.1.1

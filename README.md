@@ -19,22 +19,17 @@ For a manual install, download the ZIP from [GitHub Releases](https://github.com
 
 See the [player guide](SharedDebuffsCDM/README.txt) for grouped bars, commands and troubleshooting.
 
-## Beta cooldown tracking
+## New in 1.2.0: shared icons on cooldowns and utility bars (beta)
 
-On eligible Cooldowns or Utility icons, choose **Track Aura From > Any Caster**. The new choices are opt-in; two-caster verification is still pending for several spells. The supported icons are Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow. Judgement and Thunder Clap retain their native cooldown displays. See the player guide for setup.
+On eligible Cooldowns or Utility icons, choose **Track Aura From > Any Caster**. The new choices are opt-in; two-caster verification is still pending for several spells. See the [release notes](https://github.com/neonash67/SharedDebuffsCDM/releases/tag/v1.2.0) for supported spells and the player guide for setup.
 
-## Equivalent debuffs
+## Equivalent debuffs (beta)
 
 Choose **Any Caster + Equivalents** under **Track Aura From** to show whichever debuff from a supported, mutually exclusive pair is active on your target. Works with CDM icons and Tracking Bars.
 
-- **Sunder Armor / Expose Armor** — If a rogue’s Expose Armor replaces Sunder on your target, the same slot switches to Expose Armor’s icon and remaining time.
-- **Thunder Clap / Hurricane** — If a druid’s Hurricane replaces Thunder Clap’s attack speed slow, the slot follows Hurricane’s debuff on that enemy. If Thunder Clap replaces it, the slot switches back.
+See the release notes for the supported equivalent groups.
 
-Also supported: **Frostbolt / Cone of Cold** and **Hamstring (rank 3 only) / Piercing Howl**.
-
-**New in 1.2.0:** Disarm and Riposte can also track equivalent disarms, including Chimera Shot - Scorpid and the bird-of-prey pet's Mine!
-
-![CDM row with Expose Armor in the second slot, showing 17 seconds and no stack count](images/expose-armor-preview.png)
+![CDM row showing an equivalent debuff timer in the second slot](images/expose-armor-preview.png)
 
 *Example of equivalent tracking when Expose Armor replaces Sunder Armor. The same slot shows Expose Armor’s icon and remaining time.*
 

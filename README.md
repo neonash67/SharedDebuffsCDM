@@ -19,7 +19,7 @@ For a manual install, download the ZIP from [GitHub Releases](https://github.com
 
 See the [player guide](SharedDebuffsCDM/README.txt) for grouped bars, commands and troubleshooting.
 
-## Experimental cooldown tracking
+## Beta cooldown tracking
 
 On eligible Cooldowns or Utility icons, choose **Track Aura From > Any Caster** and enable Duration Text. CDM retains your own cast timers, cooldowns, and glows. The new choices are opt-in; two-caster verification is still pending for several spells. The supported icons are Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow. Judgement and Thunder Clap retain their native cooldown displays. See the player guide for setup.
 

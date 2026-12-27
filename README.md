@@ -33,6 +33,17 @@ See the release notes for the supported equivalent groups.
 
 *Example of equivalent tracking: the same slot follows the active debuff's icon and remaining time.*
 
+## Commands
+
+**New command window (upcoming update):** Type `/sdb` to open Shared Debuffs Messages. The `/cdmdebuffs` alias still works. Use the sidebar for Overview, Tracking Bars, Cooldowns and Buffs reports. Filter, select and copy the output.
+
+**Current public 1.2.0:** Use these commands outside combat.
+
+- `/cdmdebuffs` - Shows addon status and shared icons.
+- `/cdmdebuffs bars` - Shows Tracking Bar settings and status.
+- `/cdmdebuffs auto` - Enables automatic icon spacing.
+- `/cdmdebuffs fixed` - Keeps icons in their usual positions.
+
 ## Feedback and support
 
 Have an idea for a new feature or improvement, or spotted a bug? Share your feedback in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues).

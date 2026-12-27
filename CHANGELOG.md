@@ -2,12 +2,10 @@
 
 ## 1.2.0
 
-- Experimental, opt-in **Any Caster** tracking on eligible CDM Cooldowns and Utility icons: Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow.
+- Beta, opt-in **Any Caster** tracking on eligible CDM Cooldowns and Utility icons: Sunder Armor, Disarm, Riposte, Faerie Fire (caster ranks), Bash, Concussive Shot, Scare Beast, Cone of Cold, Frost Nova, Hammer of Justice, Repentance, Turn Undead, Expose Armor, Gouge, Frost Shock and Concussion Blow.
 - Native cooldowns, global cooldowns, glows and personal casts remain under CDM control. Cooldown tracking is separate from Buffs and Tracking Bars. Judgement and Thunder Clap keep native cooldown displays.
-- Experimental Disarm/Riposte equivalent tracking also covers Chimera Shot - Scorpid and the bird-of-prey pet's Mine!
+- Beta Disarm/Riposte equivalent tracking also covers Chimera Shot - Scorpid and the bird-of-prey pet's Mine!
 - Sharing starts off for the new choices; existing settings carry forward.
-
-Verified all 139 offline checks on source and again on the extracted package, using Forever 1.60.1 and CDM 10.2.3 fixtures. Cross-caster and cross-class behavior is not fully verified in-game; 1.60.2 live verification remains pending. For rollback, replace the addon with public version 1.1.1.
 
 ## 1.1.1
 

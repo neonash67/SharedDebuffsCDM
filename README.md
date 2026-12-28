@@ -2,9 +2,9 @@
 
 **Buffs • Tracking Bars • Cooldowns**
 
-Track buffs and debuffs applied by you and other players within your existing EllesmereUI CDM setup. Choose which spells to track and customise how their timers and stacks are displayed.
+Track buffs and debuffs applied by you and other players within your existing EllesmereUI CDM (EUI CDM) setup. Choose which spells to track and customise how their timers and stacks are displayed.
 
-## Supported CDM Categories
+## Supported EUI CDM Categories
 
 - **Buffs** — Monitor active buffs and debuffs from other players.
 - **Tracking Bars** — Display shared durations and stacks on your existing bars.
@@ -20,7 +20,7 @@ Available on [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-f
 
 - **Buffs & Cooldowns** — Right-click a supported icon and select **Shared Debuffs**.
 - **Tracking Bars** — Select a bar and open **Shared Debuffs** under Display.
-- **Commands** — Type `/sdb` to open the Shared Debuffs command window.
+- **Commands** — Type `/sdb` for **Commands & Reports**. Use `/sdb overview` for a summary of your settings.
 
 ---
 
@@ -36,18 +36,18 @@ For example, track Battle Shout applied by another warrior, helping you avoid un
 
 Extend your existing Buff icons and Tracking Bars to track buffs and debuffs applied by other players, including equivalent debuffs and related effects.
 
-Tracking Bars also support grouped layouts and an **Other Players Only** option to exclude debuffs applied by you and your pet.
+Tracking Bars also support grouped layouts and an **Other Casters Only** option (labelled **Other Players Only** in 1.3.0) to exclude debuffs applied by you and your pet.
 
 ![Tracking Bars above cooldown icons](images/gameplay.png)
 
-### Equivalent Debuffs & Related Effects (Buffs & Tracking Bars) — Beta
+### Equivalent Debuffs & Related Effects (Buffs & Tracking Bars)
 
-- **Equivalent Debuffs** — Automatically switch between supported equivalent debuffs in a single slot, e.g. Expose Armor replacing Sunder Armor.
-- **Related Effects** — Track similar abilities from multiple classes, such as stuns, disarms and taunts, in a single slot.
+- **Any Caster + Equivalents (Beta)** — Automatically switch between supported equivalent debuffs in a single slot, e.g. Expose Armor replacing Sunder Armor.
+- **Any Caster + Related Effects (Beta)** — Track similar abilities from multiple classes, such as stuns, disarms and taunts, in a single slot.
 
 ![Expose Armor displayed in the Sunder Armor slot](images/expose-armor-preview.png)
 
-### Timer Priority (Cooldowns Only) — Beta
+### Timer Priority (Beta) — Cooldowns Only
 
 Customise individual Cooldown icons with three timer display options.
 
@@ -61,9 +61,11 @@ Customise individual Cooldown icons with three timer display options.
 
 Enable **Show Stacks** to display the current Sunder Armor stack count directly on your Cooldown icon. Combine with **Any Caster** to include stacks applied by other warriors.
 
-### Extended Tracking (Cooldowns & Utility) — Beta
+### Additional Debuff Tracking (Beta) — Cooldowns & Utility
 
-Track the remaining duration of debuffs that CDM doesn't normally display on your ability icons, including those applied by other players where supported.
+Track debuff timers that EUI CDM doesn’t normally show on Cooldown icons. Enable **Duration Text** and open **Shared Debuffs → Aura Tracking**. Choose **Track My Debuffs** or, where available, **Track Other Casters' Debuffs**. Enable both to track **Any Caster**.
+
+In 1.3.0, these checkboxes are labelled **Track My Debuffs (Extended)** and **Track Other Players' Debuffs**.
 
 ---
 
@@ -71,7 +73,7 @@ Track the remaining duration of debuffs that CDM doesn't normally display on you
 
 Feedback, bug reports and feature requests are welcome through [CurseForge Comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [GitHub Issues](https://github.com/neonash67/SharedDebuffsCDM/issues).
 
-When reporting an issue, please include:
+**Generate Spell Report** — In 1.3.0, select **Report Spell Issue** where available and press Ctrl+C to copy the report. Please include the following details.
 
 - Your Shared Debuffs and EllesmereUI versions.
 - The affected spell or ability.

@@ -43,7 +43,7 @@ Customise individual Cooldown icons with three timer display options.
 - **Cooldown Priority** — Prioritise your ability cooldown until it finishes.
 - **Debuff Priority** — Prioritise the remaining debuff duration.
 
-![Timer Priority menu with Debuff Priority selected](images/timer-priority.png)
+![Timer Priority menu with Debuff Priority selected](https://raw.githubusercontent.com/neonash67/SharedDebuffsCDM/2fa02a2420d8f5aed19ca35d80f371ce727cae44/images/timer-priority.png)
 
 ### Sunder Armor Stacks (Cooldowns Only)
 

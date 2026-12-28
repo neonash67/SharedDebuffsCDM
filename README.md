@@ -12,6 +12,18 @@ Track buffs and debuffs applied by you and other players within your existing El
 
 ---
 
+## Getting Started
+
+Requires [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) with the Cooldown Manager enabled.
+
+Available on [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm), [Wago](https://addons.wago.io/addons/shareddebuffscdm) and [GitHub](https://github.com/neonash67/SharedDebuffsCDM/releases).
+
+- **Buffs & Cooldowns** — Right-click a supported icon and select **Shared Debuffs**.
+- **Tracking Bars** — Select a bar and open **Shared Debuffs** under Display.
+- **Commands** — Type `/sdb` to open the Shared Debuffs command window.
+
+---
+
 ## Features & Customisation
 
 ### Shared Tracking
@@ -54,22 +66,6 @@ Enable **Show Stacks** to display the current Sunder Armor stack count directly 
 Track the remaining duration of debuffs that CDM doesn't normally display on your ability icons, including those applied by other players where supported.
 
 ---
-
-## Getting Started
-
-Right-click a supported Cooldown or Buff icon, or open the Display settings of a Tracking Bar, to access **Shared Debuffs**.
-
-## Commands
-
-Type `/sdb` to open the Shared Debuffs command window.
-
----
-
-## Requirements & Installation
-
-Requires [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) with the Cooldown Manager enabled.
-
-Available on [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm), [Wago](https://addons.wago.io/addons/shareddebuffscdm) and [GitHub](https://github.com/neonash67/SharedDebuffsCDM/releases).
 
 ## Feedback & Support
 

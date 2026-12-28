@@ -175,7 +175,7 @@ function S.initAuraRules(ns, I, rankOf, secret)
         local ranks = rankOf[member.partner.id]
         return bySpell[other] == member.partner or (ranks ~= nil and rankOf[other] == ranks)
     end
-    function S.equivalentHint(sid)
+    function S.equivalentHint(sid, compact)
         local member = S.pairMember(sid)
         if member and member.related then
             local names = member.related == "disarms"
@@ -188,7 +188,7 @@ function S.initAuraRules(ns, I, rankOf, secret)
         local id = S.equivalent(sid)
         local partner = id and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
         if not secret(partner) and type(partner) == "string" and partner ~= "" then
-            return "Any Caster + Equivalents also tracks " .. partner .. " on your enemy."
+            return (compact and "Also tracks " or "Any Caster + Equivalents (Beta) also tracks ") .. partner .. " on your enemy."
         end
     end
 

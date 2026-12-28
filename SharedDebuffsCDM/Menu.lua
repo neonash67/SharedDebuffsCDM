@@ -69,7 +69,7 @@ local function cooldownCatalogueID(spell, diagnosticID)
     return found
 end
 
-local function checkboxRow(row, label, selected, hint, toggle)
+function S.makeSourceMark(row)
     local box = row:CreateTexture(nil, "BACKGROUND")
     box:SetSize(14, 14)
     box:SetPoint("RIGHT", row, "RIGHT", -9, 0)
@@ -78,22 +78,44 @@ local function checkboxRow(row, label, selected, hint, toggle)
     fill:SetSize(12, 12)
     fill:SetPoint("CENTER", box, "CENTER")
     fill:SetColorTexture(.09, .08, .07, 1)
-    local check = row:CreateTexture(nil, "OVERLAY")
-    check:SetSize(19, 19)
-    check:SetPoint("CENTER", box, "CENTER")
-    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    check:SetShown(selected)
-    label:SetTextColor(1, .66, .34, 1)
-    if E.ShowWidgetTooltip and E.HideWidgetTooltip then
-        row:SetScript("OnEnter", function(self) E.ShowWidgetTooltip(self, hint) end)
-        row:SetScript("OnLeave", E.HideWidgetTooltip)
+    -- Use the same opaque accent as the selected Timer Priority row.
+    local r, g, b = E.GetAccentColor()
+    local function stroke(x, y, endX, endY)
+        local line = row:CreateLine(nil, "OVERLAY")
+        line:SetThickness(2)
+        line:SetColorTexture(r, g, b, 1)
+        line:SetStartPoint("CENTER", box, x, y)
+        line:SetEndPoint("CENTER", box, endX, endY)
+        return line
     end
-    row:SetScript("OnClick", function()
-        if toggle(not selected) then
-            selected = not selected
-            check:SetShown(selected)
-        end
+    local short = stroke(-4, 0, -1, -3)
+    local long = stroke(-1, -3, 4, 3)
+    return function(on, hidden)
+        if hidden then box:Hide(); fill:Hide() else box:Show(); fill:Show() end
+        short:SetShown(on and not hidden)
+        long:SetShown(on and not hidden)
+    end
+end
+
+local function checkboxRow(row, label, selected, hint, toggle, onEnter)
+    local mark = S.makeSourceMark(row)
+    local r, g, b = E.GetAccentColor()
+    local function paint(on)
+        selected = on
+        mark(on)
+        if selected then label:SetTextColor(r, g, b, 1)
+        else label:SetTextColor(E.TEXT_DIM_R or .7, E.TEXT_DIM_G or .7, E.TEXT_DIM_B or .7, E.TEXT_DIM_A or .85) end
+    end
+    paint(selected)
+    row:SetScript("OnEnter", function(self)
+        if onEnter then onEnter() end
+        if E.ShowWidgetTooltip and E.HideWidgetTooltip then E.ShowWidgetTooltip(self, hint) end
     end)
+    if E.HideWidgetTooltip then row:SetScript("OnLeave", E.HideWidgetTooltip) end
+    row:SetScript("OnClick", function()
+        if toggle(not selected) then paint(not selected) end
+    end)
+    return paint
 end
 
 -- Only unexpected catalogue or metadata failures need a maintainer report.
@@ -107,27 +129,27 @@ local separateDebuffs = {
 }
 local reasons = {
     separate = "Different players can apply this debuff independently. Each player has a separate timer, so sharing is unavailable on this cooldown icon. To track your own debuff, look under Buffs.",
-    disabled = "Enable this bar in CDM to use Shared Debuffs.",
+    disabled = "Enable this bar in EUI CDM to use Shared Debuffs.",
     bar = "Choose an enabled Cooldowns, Utility or Buffs bar.",
-    custom = "Custom cooldowns cannot share timers. Choose the native CDM spell.",
+    custom = "Custom cooldowns cannot share timers. Choose the native EUI CDM spell.",
     group = "Use a single native spell instead of a custom spell group.",
     duration = "Remove the custom spell duration to use the native aura.",
     hosted = "Choose the matching aura on a Buffs bar.",
     customBuff = "Choose a single aura without a custom timer on a Buffs bar.",
-    native = "CDM controls this spell's timer. Sharing is unavailable.",
+    native = "EUI CDM controls this spell's timer. Sharing is unavailable.",
     unsupported = "Shared Debuffs does not support this cooldown. Check under Buffs for a trackable aura.",
-    missingSpell = "The preview has no usable spell ID. Reopen CDM and select the native spell.",
+    missingSpell = "The preview has no usable spell ID. Reopen EUI CDM and select the native spell.",
     missing = "No matching Blizzard CDM entry was found for this spell. Check that the spell is listed in Blizzard CDM, then reopen this menu.",
-    ambiguous = "Multiple CDM entries match this spell. Shared Debuffs cannot choose safely. Try the original icon on its native bar.",
+    ambiguous = "Multiple Blizzard CDM entries match this spell. Shared Debuffs cannot choose safely. Try the original icon on its native bar.",
     barData = "EllesmereUI did not return this bar's spell settings. Close options, /reload and try again.",
-    mismatch = "The preview spell and Blizzard CDM entry do not match. Try the original spell on its native CDM bar.",
-    metadata = "Blizzard did not return details for this CDM entry. Close options, /reload and try again.",
-    category = "CDM returned an unexpected category for this cooldown. Select its native Cooldowns or Utility entry.",
-    aura = "CDM did not confirm a trackable aura for this cooldown. Look for the spell under Buffs instead.",
-    target = "CDM did not confirm an enemy debuff for this cooldown. Check for an aura under Buffs.",
-    selfAura = "CDM identifies this aura as affecting you instead of your target. Look for its Buffs entry to track it on yourself.",
-    flags = "CDM's aura flags are unavailable or differ from the supported settings. Try /reload and recheck the native icon.",
-    hideAura = "Blizzard hides this cooldown's aura (HideAura). There is no toggle in Shared Debuffs. If the spell appears under Buffs, add it there and choose Shared Debuffs > Any Caster.",
+    mismatch = "The preview spell and Blizzard CDM entry do not match. Try the original spell on its native EUI CDM bar.",
+    metadata = "Blizzard did not return details for this Blizzard CDM entry. Close options, /reload and try again.",
+    category = "Blizzard CDM returned an unexpected category for this cooldown. Select its native Cooldowns or Utility entry.",
+    aura = "Blizzard CDM did not confirm a trackable aura for this cooldown. Look for the spell under Buffs instead.",
+    target = "Blizzard CDM did not confirm an enemy debuff for this cooldown. Check for an aura under Buffs.",
+    selfAura = "Blizzard CDM identifies this aura as affecting you instead of your target. Look for its Buffs entry to track it on yourself.",
+    flags = "Blizzard CDM's aura flags are unavailable or differ from the supported settings. Try /reload and recheck the native icon.",
+    hideAura = "Blizzard hides this cooldown's aura (HideAura). There is no toggle in Shared Debuffs. If the spell appears under Buffs, add it there and check Other Casters under Shared Debuffs.",
 }
 local reportable = {
     missingSpell=true, missing=true, ambiguous=true, barData=true, mismatch=true,
@@ -156,9 +178,9 @@ local function details(reason, sid, cd, bar, sample)
     local get = C_AddOns.GetAddOnMetadata
     return table.concat({
         "Shared Debuffs " .. textField(get(addonName, "Version"))
-            .. " / CDM " .. textField(get("EllesmereUICooldownManager", "Version")),
+            .. " / EUI CDM " .. textField(get("EllesmereUICooldownManager", "Version")),
         "Spell " .. textField(name) .. " / Spell ID " .. field(sid) .. " / Bar " .. bar,
-        "CDM ID " .. field(cd) .. " / CDM spell " .. field(info.spellID)
+        "Blizzard CDM ID " .. field(cd) .. " / Blizzard CDM spell " .. field(info.spellID)
             .. ((secret(info.overrideSpellID) or valid(info.overrideSpellID)) and " / Override " .. field(info.overrideSpellID) or ""),
         "Has aura " .. field(info.hasAura) .. " / Self aura " .. field(info.selfAura),
         "Category " .. field(info.category) .. " / Flags " .. field(info.flags),
@@ -391,7 +413,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
             why:SetScript("OnLeave", leaveHint)
             why:SetScript("OnHide", leaveHint)
             if not canReport then return end
-            local report = button(sub, y + H, "Report Spell Issue", true)
+            local report = button(sub, y + H, "Generate Spell Report", true)
             report:SetScript("OnClick", function()
                 if not fresh() or menu._openSub ~= sub or not sub:IsShown() then return end
                 local text = details(problem, sid, cd, bar, sample)
@@ -450,53 +472,56 @@ local function extend(anchor, key, index, _, __, settingsOnly)
     mainLabel:SetTextColor(.22, .86, .76, 1)
     local priority = cooldownEligible and S.timerSpell(sid)
     local stacks = stackChoice and stackChoice.myStacks and (cooldownEligible or S.cooldownRule(stackSaved) == stackChoice)
+    -- A previous rank or viewer can leave a saved source with no matching box.
+    local needsReset = saved and not personalOnly and not extended and
+        (not activeChoice or (activeChoice == "equivalent" and not paired)
+        or (unit and activeChoice ~= "equivalent" and activeChoice ~= unit))
     arrow(main)
     local sub
     local function open()
         if not current() then return end
         if menu._openSub and menu._openSub ~= sub then menu._openSub:Hide() end
         if not sub then
-            local width = extended and 224 or paired and 212 or 188
-            local count = personalOnly and 1 or unit and 2 or 3
-            if extended and not extended.others then count = 1 end
+            local width = (priority or paired) and 210 or 188
+            local count = (personalOnly or unit) and 1 or 2
+            local direct = extended and cooldownEligible
+            if direct then count = extended.others and 2 or 1 end
             if paired or stacks then count = count + 1 end
+            if needsReset then count = count + 1 end
             if explain then count = count + extraRows end
             local right = main:GetRight()
-            local left = right and right + width + (priority and 178 or 0) + 4 > UIParent:GetWidth()
-            sub = panel(menu, main, priority and 176 or width, priority and 2 or count, left)
+            local left = right and right + width + (priority and 180 or 0) + 4 > UIParent:GetWidth()
+            local rows = priority and count + 1 or count
+            sub = panel(menu, main, width, rows, left)
             if explain then explain(sub, 4 + (count - extraRows) * H) end
-            local activePanel
-            local function branch(caption, y, w, rows)
-                local row, label = button(sub, y, caption)
+            local sources, timers = sub, nil
+            local function closeTimers()
+                if timers then timers:Hide() end
+            end
+            if priority then
+                local timerY = 4 + count * H
+                local line = sub:CreateTexture(nil, "BORDER")
+                line:SetColorTexture(1, 1, 1, .12)
+                line:SetHeight(1)
+                line:SetPoint("TOPLEFT", sub, "TOPLEFT", 8, -timerY)
+                line:SetPoint("TOPRIGHT", sub, "TOPRIGHT", -8, -timerY)
+                local row, label = button(sub, timerY, "Timer Priority (Beta)")
                 arrow(row)
-                local child = panel(sub, row, w, rows, left)
-                child:Hide()
+                timers = panel(sub, row, 180, 3, left)
+                timers:Hide()
                 local function reveal()
                     if not current() or menu._openSub ~= sub or not sub:IsShown() then return end
-                    if activePanel then activePanel:Hide() end
-                    activePanel = child
-                    child:Show()
+                    timers:Show()
                     label:SetTextColor(1,1,1,1)
                 end
-                child:SetScript("OnHide", function()
+                timers:SetScript("OnHide", function()
                     label:SetTextColor(E.TEXT_DIM_R or .7, E.TEXT_DIM_G or .7, E.TEXT_DIM_B or .7, E.TEXT_DIM_A or .85)
                 end)
                 row:SetScript("OnEnter", reveal)
                 row:SetScript("OnClick", reveal)
-                return child
-            end
-            local sources = sub
-            local timers
-            if priority then
-                sources = branch("Aura Tracking", 4, width, count)
-                timers = branch("Timer Priority", 4 + H, 180, 3)
                 -- The stock picker checks this before dismissing on mouse-down.
-                sub._anyDropdownHovered = function()
-                    return activePanel and activePanel:IsShown() and activePanel:IsMouseOver()
-                end
-                sub:SetScript("OnHide", function()
-                    if activePanel then activePanel:Hide(); activePanel = nil end
-                end)
+                sub._anyDropdownHovered = function() return timers:IsShown() and timers:IsMouseOver() end
+                sub:SetScript("OnHide", closeTimers)
             end
             local offset = 4
             local function available(page)
@@ -508,9 +533,9 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                 local ok, fresh = pcall(cooldownCatalogueID, spell)
                 return ok and fresh == cd
             end
-            local selections = {}
-            local function radio(page, caption, selected)
-                local row, label = button(page, offset, caption, selected)
+            local selectedTimer
+            local function radio(caption, selected)
+                local row, label = button(timers, offset, caption, selected)
                 offset = offset + H
                 local dot = row:CreateTexture(nil, "ARTWORK")
                 dot:SetSize(6,6)
@@ -522,45 +547,20 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                     else label:SetTextColor(E.TEXT_DIM_R or .7, E.TEXT_DIM_G or .7, E.TEXT_DIM_B or .7, E.TEXT_DIM_A or .85) end
                 end
                 paint(selected)
-                if selected then selections[page] = paint end
+                if selected then selectedTimer = paint end
                 local function selectRow()
-                    if selections[page] then selections[page](false) end
-                    selections[page] = paint
+                    if selectedTimer then selectedTimer(false) end
+                    selectedTimer = paint
                     paint(true)
                 end
                 return row, selectRow
             end
-            local function option(caption, choice)
-                local chosen = not personalOnly and activeChoice == choice
-                    and not (cooldown and saved and choice == nil)
-                local row, selectRow = radio(sources, caption, chosen)
-                if choice == "equivalent" and E.ShowWidgetTooltip and E.HideWidgetTooltip then
-                    local hint = S.equivalentHint(sid)
-                    if hint then
-                        row:SetScript("OnEnter", function(self) E.ShowWidgetTooltip(self, hint) end)
-                        row:SetScript("OnLeave", E.HideWidgetTooltip)
-                    end
-                end
-                row:SetScript("OnClick", function()
-                    if not current() or (cooldown and not available(sources)) then return end
-                    if InCombatLockdown() then S.say("Change tracking out of combat.", "warning"); return end
-                    if not personalOnly and activeChoice == choice and not (cooldown and saved and choice == nil) then return end
-                    if cooldown then
-                        if inferred then
-                            local ok, fresh = pcall(cooldownCatalogueID, spell)
-                            if not ok or fresh ~= cd then
-                                S.say("Could not confirm the tracked spell. Reopen its menu.", "warning")
-                                return
-                            end
-                        end
-                        if S.chooseCooldown(cd, sid, choice ~= nil, key) then
-                            saved, activeChoice = S.cooldownIcons[cd], choice
-                            selectRow()
-                        end
-                        return
-                    end
-                    -- The catalogue can change while the menu stays open.
-                    -- Recheck an inferred ID only when saving a selection.
+            local function applySource(choice)
+                if not canEdit(sources) then return end
+                if cooldown then
+                    if not S.chooseCooldown(cd, sid, choice ~= nil, key) then return end
+                    saved = S.cooldownIcons[cd]
+                else
                     if not custom and not valid(previewCD) then
                         local ok, fresh = pcall(catalogueID, sid)
                         if not ok or fresh ~= cd then
@@ -568,40 +568,82 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                             return
                         end
                     end
-                    if S.choose(cd, sid, choice, key) then
-                        saved, active, activeChoice = S.savedIcon(cd), S.entries[cd], choice
-                        selectRow()
-                    end
-                end)
+                    if not S.choose(cd, sid, choice, key) then return end
+                    saved, active = S.savedIcon(cd), S.entries[cd]
+                end
+                activeChoice = choice
+                return true
             end
-            if extended and cooldownEligible then
-                local function checkbox(field, caption, hint)
-                    local row, label = button(sources, offset, caption, false)
+            if direct then
+                -- These cooldowns already store two independent flags. Neither
+                -- selected removes the extra timer without changing priority.
+                local reset = extended.others and "Clear both to restore EUI CDM Default."
+                    or "Uncheck to restore EUI CDM Default."
+                local function source(field, caption, hint)
+                    local row, label = button(sources, offset, caption)
                     offset = offset + H
-                    checkboxRow(row, label, saved and saved[field] or false, hint, function(on)
-                        if not canEdit(sources) then return end
-                        local mine, others = saved and saved.personal or false, saved and saved.others or false
-                        if field == "personal" then mine = on else others = on end
-                        if not S.chooseExtended(cd, sid, mine, others, key) then return end
-                        saved = S.cooldownIcons[cd]
-                        return true
+                    checkboxRow(row, label, saved and saved[field] or false,
+                        "Additional Debuff Tracking (Beta). " .. hint .. " " .. reset, function(on)
+                            if not canEdit(sources) then return end
+                            local mine = saved and saved.personal or false
+                            local others = saved and saved.others or false
+                            if field == "personal" then mine = on else others = on end
+                            if not S.chooseExtended(cd, sid, mine, others, key) then return end
+                            saved = S.cooldownIcons[cd]
+                            return true
+                        end, closeTimers)
+                end
+                source("personal", "My Casts", "Show the duration of your debuff on the enemy target.")
+                if extended.others then
+                    source("others", "Other Casters", "Show another caster's debuff duration. Alone, this excludes you and your pet. Check My Casts as well to include both sources.")
+                end
+            elseif personalOnly then
+                -- An ineligible saved choice can still be cleared.
+                local reset = button(sources, offset, extended and "EUI CDM Default" or "My Casts Only")
+                offset = offset + H
+                reset:SetScript("OnClick", function() applySource(nil) end)
+            else
+                -- Personal casts are native here. Equivalent effects include
+                -- other casters, and clearing sharing clears the expansion too.
+                local paints = {}
+                local function checked(choice)
+                    return activeChoice == choice or (choice == (unit or "target") and activeChoice == "equivalent")
+                end
+                local function toggle(choice, on)
+                    local nextChoice
+                    if on then nextChoice = choice
+                    elseif choice == "equivalent" then nextChoice = unit or "target" end
+                    if not applySource(nextChoice) then return end
+                    for source, paint in pairs(paints) do
+                        if source ~= choice then paint(checked(source)) end
+                    end
+                    return true
+                end
+                local function add(caption, choice, hint)
+                    local row, label = button(sources, offset, caption)
+                    offset = offset + H
+                    paints[choice] = checkboxRow(row, label, checked(choice), hint,
+                        function(on) return toggle(choice, on) end, closeTimers)
+                end
+                if unit then
+                    add("Other Casters", unit, "Include other casters alongside your own casts. Clear to track your casts only.")
+                else
+                    add("Any Caster (Target)", "target", "Track this debuff on your enemy. Clear to restore the default.")
+                    add("Any Caster (Player)", "player", "Track this buff on you. Clear to restore the default.")
+                end
+                if paired then
+                    add(member.related and "Related Effects" or "Equivalent Debuffs", "equivalent",
+                        "Beta. " .. (S.equivalentHint(sid, true) or "Track equivalent debuffs.") .. " Includes other casters.")
+                end
+                if needsReset then
+                    local reset = button(sources, offset, "EUI CDM Default")
+                    offset = offset + H
+                    reset:SetScript("OnClick", function()
+                        if saved and applySource(nil) then
+                            for _, paint in pairs(paints) do paint(false) end
+                        end
                     end)
                 end
-                checkbox("personal", "Track My Debuffs (Extended)",
-                    "Beta. Shows the remaining duration of your debuff on this icon. Timer Priority controls its position.")
-                if extended.others then
-                    checkbox("others", "Track Other Players' Debuffs",
-                        "Beta. Shows the remaining duration of the same debuff from another caster on your enemy target.")
-                end
-            else
-                option((custom or extended) and "CDM Default" or "My Casts Only", nil)
-                if not personalOnly and unit then
-                    option("Any Caster", unit)
-                elseif not personalOnly then
-                    option("Any Caster (Target)", "target")
-                    option("Any Caster (Player)", "player")
-                end
-                if paired then option(S.groupLabel(sid), "equivalent") end
             end
             if stacks then
                 local row, label = button(sources, offset, "Show Stacks")
@@ -618,7 +660,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                 offset = 4
                 local function mode(caption, value, hint)
                     local selected = (S.timerPriorities[priority] or "separate") == value
-                    local row, selectRow = radio(timers, caption, selected)
+                    local row, selectRow = radio(caption, selected)
                     if E.ShowWidgetTooltip and E.HideWidgetTooltip then
                         row:SetScript("OnEnter", function(self) E.ShowWidgetTooltip(self, hint) end)
                         row:SetScript("OnLeave", E.HideWidgetTooltip)
@@ -627,7 +669,7 @@ local function extend(anchor, key, index, _, __, settingsOnly)
                         if canEdit(timers) and S.choosePriority(cd, sid, value, key) then selectRow() end
                     end)
                 end
-                mode("Separate Timers", "separate", "Keep the tracked debuff in the upper left. CDM keeps its normal countdown.")
+                mode("Separate Timers", "separate", "Keep the tracked debuff in the upper left. EUI CDM keeps its normal countdown.")
                 mode("Cooldown Priority", "cooldown", "Move the tracked debuff to the main timer position when the spell is ready.")
                 mode("Debuff Priority", "debuff", "Show the tracked debuff in the main position and the spell cooldown in the upper left. Restricted data uses Separate Timers.")
             end

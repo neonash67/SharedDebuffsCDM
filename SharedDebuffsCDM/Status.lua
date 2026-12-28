@@ -21,22 +21,22 @@ end
 function S.showHelp(emit, all)
     emit(all and "Shared Debuffs commands" or "More Shared Debuffs commands")
     if all then
-        emit("/sdb or /sdb messages - Open the command window")
+        emit("/sdb or /sdb messages - Open Commands & Reports")
         emit("/sdb help - List commands in chat")
-        emit("/sdb overview - Show addon and icon status")
-        emit("/sdb cooldowns - Show Cooldowns and Utility status")
-        emit("/sdb buffs - Show Buffs icon status")
+        emit("/sdb summary or /sdb overview - Show addon and icon status")
+        emit("/sdb cooldowns - Show Cooldowns & Utility status")
+        emit("/sdb buffs - Show Buff icon status")
         emit("/sdb bars - List Tracking Bars and their settings")
         emit("/cdmdebuffs also accepts all /sdb commands.")
     end
-    emit("/sdb auto - Use automatic icon layout")
-    emit("/sdb fixed - Use fixed icon slots")
+    emit("/sdb auto - Use Automatic Layout")
+    emit("/sdb fixed - Use Fixed Layout")
     emit("/sdb reset - Clear icon sharing choices and reset layout")
     emit("/sdb bar <number> target - Track an aura on your target")
     emit("/sdb bar <number> others - Track target debuffs excluding your own and your pet's")
     emit("/sdb bar <number> player - Track an aura on yourself")
     emit("/sdb bar <number> equivalent - Include supported equivalents or related effects on your target")
-    emit("/sdb bar <number> default - Return the bar to CDM Default")
+    emit("/sdb bar <number> default - Return the bar to EUI CDM Default")
     if not C_AddOns.IsAddOnLoaded(diagnosticsAddon) then return end
     emit("Diagnostics commands")
     if type(SharedDebuffsDiagnosticSample) == "function" then
@@ -46,13 +46,13 @@ function S.showHelp(emit, all)
         emit("/sdb testreport or /sddiag testreport - Preview a simulated spell report")
     end
     if SharedDebuffsDiagnosticCatalogue then
-        emit("/sddiag catalogue - Scan CDM entries outside combat, then /reload to save")
+        emit("/sddiag catalogue - Scan Blizzard CDM entries outside combat, then /reload to save")
     end
     if all then
         emit("/sddiag or /sddiag status - Show recording status")
         emit("/sddiag mark - Add a timestamped mark")
         emit("/sddiag passive - Start or return to passive recording")
-        emit("/sddiag off - Stop recording")
+        emit("/sddiag off - Stop Recording. Use /reload to save to disk.")
     end
     emit("/sddiag detail - Start a 2-minute detailed capture")
     emit("/sddiag detail <minutes> - Start a detailed capture for 1 to 60 minutes")
@@ -166,7 +166,7 @@ local function createWindow()
             SharedDebuffsCDMDB.windowPosition = {x=x-cx, y=y-cy}
         end
     end)
-    label(header, "Shared Debuffs", 20, ar, ag, ab):SetPoint("LEFT", 16, 0)
+    label(header, "Shared Debuffs  -  Commands & Reports", 20, ar, ag, ab):SetPoint("LEFT", 16, 0)
     label(header, C_AddOns.GetAddOnMetadata(name, "Version") or "", 13):SetPoint("RIGHT", -9, 0)
     button("X", 744, 11, 30, function() frame:Hide() end)
 
@@ -272,8 +272,8 @@ local function createWindow()
 
     label(frame, "Commands", 14, ar, ag, ab):SetPoint("TOPLEFT", 18, -66)
     local actions = {
-        {"Overview", "overview"}, {"Tracking Bars", "bars"},
-        {"Cooldowns", "cooldowns"}, {"Buffs", "buffs"},
+        {"Summary", "summary"}, {"Tracking Bars", "bars"},
+        {"Cooldowns & Utility", "cooldowns"}, {"Buffs", "buffs"},
     }
     for i, item in ipairs(actions) do
         local command = item[2]
@@ -283,30 +283,28 @@ local function createWindow()
     local diagTitle = label(frame, "Diagnostics", 14, ar, ag, ab)
     diagTitle:SetPoint("TOPLEFT", 18, -229)
     local diagActions = {
-        -- Row and optional column (zero-based). Keep longer labels full width.
-        {"Mark", "mark", 0, 0}, {"Status", "", 0, 1},
-        {"Detail 30 min", "detail 30", 1}, {"Detail 60 min", "detail 60", 2},
-        {"Passive", "passive", 3, 0}, {"Stop", "off", 3, 1},
-        {"Catalogue", "catalogue", 4}, {"Test Report", "testreport", 5},
-        {"Simulate", "simulate", 6},
+        {"Mark Event", "mark"}, {"Status", ""},
+        {"Detailed 30 min", "detail 30"}, {"Detailed 60 min", "detail 60"},
+        {"Passive Mode", "passive"}, {"Stop Recording", "off"},
+        {"Spell Scan", "catalogue"}, {"Test Report", "testreport"},
+        {"Simulate Error", "simulate"},
     }
     local diagButtons = {}
     for i, item in ipairs(diagActions) do
-        local command, row, column = item[2], item[3], item[4]
-        local width = column and 75 or 154
-        diagButtons[i] = button(item[1], 12 + (column or 0)*79, 247 + row*26, width, function()
+        local command = item[2]
+        diagButtons[i] = button(item[1], 12, 247 + (i-1)*20, 154, function()
             if command == "testreport" or command == "simulate" then S.runCommand(command) return end
             runDiagnostic(command)
             frame.showOutput(true)
         end)
-        diagButtons[i]:SetSize(width, 24)
+        diagButtons[i]:SetSize(154, 19)
     end
     local function updateDiagnostics()
         local loaded = C_AddOns.IsAddOnLoaded(diagnosticsAddon)
         diagTitle:SetShown(loaded)
         for i, btn in ipairs(diagButtons) do
             if diagActions[i][2] == "simulate" then
-                btn.title:SetText(S.simulating and "Stop Simulation" or "Simulate")
+                btn.title:SetText(S.simulating and "Stop Simulation" or "Simulate Error")
             end
             btn:SetShown(loaded and (diagActions[i][2] ~= "simulate" or type(SharedDebuffsDiagnosticSample) == "function")
                 and (diagActions[i][2] ~= "catalogue" or SharedDebuffsDiagnosticCatalogue == true)
@@ -332,7 +330,7 @@ local function createWindow()
         clearSearch()
         refresh()
     end)
-    button("Select all", 654, 436, 119, function()
+    button("Select All", 654, 436, 119, function()
         search:ClearFocus()
         if dirty then refresh() end
         output:SetFocus()

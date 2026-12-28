@@ -11,10 +11,10 @@ local pendingLeaders
 local firstPositionRetries = 3
 local watcher, listening, preview, enabled, unavailable
 local style = "SharedDebuffsCDM_Bar"
-local waiting = "waiting for CDM"
-local waitingPosition = "CDM default (waiting for bar position)"
-local mismatch = "CDM default (use matching group dimensions and scale)"
-local failed = "CDM default (shared display failed, try again outside combat)"
+local waiting = "Waiting for EUI CDM"
+local waitingPosition = "EUI CDM Default (waiting for bar position)"
+local mismatch = "EUI CDM Default (use matching group dimensions and scale)"
+local failed = "EUI CDM Default (shared display failed, try again outside combat)"
 
 local function editing()
     return not not (ns._tbbPlaceholderMode or E._unlockActive)
@@ -392,12 +392,12 @@ local function resolveFilter(index, cfg, rect, claimed)
         local info, canonical
         if claimed then
             local ok, data, id, native = pcall(viewerInfo, cfg)
-            if native then return "uses a native CDM timer" end
+            if native then return "uses a native EUI CDM timer" end
             if ok then info, canonical = data, id
             else S.recordError("Tracking Bar viewer", data) end
         end
         if S.needsNativeTimer(info, cfg.spellID) or (S.valid(canonical) and S.needsNativeTimer(nil, canonical)) then
-            return "uses a native CDM timer"
+            return "uses a native EUI CDM timer"
         end
         if member then
             ids, signature = member.candidates, member.signature
@@ -473,7 +473,7 @@ local function sync(members, bars, claimed)
     for _,index in ipairs(members) do
         local cfg = bars[index]
         local source, why, paired, excludeMine = S.barSource(cfg, index)
-        if not source then return why or "CDM default until all enabled group members use the same source" end
+        if not source then return why or "EUI CDM Default until all enabled group members use the same source" end
         if paired then
             equivalents = equivalents or {}
             equivalents[index] = assert(S.pairMember(cfg.spellID))
@@ -483,18 +483,18 @@ local function sync(members, bars, claimed)
         end
         if rejected[cfg] then return failed end
         if S.barShowsTimer(cfg) and type(AK.SetDurationTextSafe) ~= "function" then
-            return "CDM default (AuraKit timer text API unavailable)"
+            return "EUI CDM Default (AuraKit timer text API unavailable)"
         end
         local gated = S.barCombatOnly(cfg)
         if unit and (source ~= unit or gated ~= combatOnly) then
-            return "CDM default (use matching group source and visibility)"
+            return "EUI CDM Default (use matching group source and visibility)"
         end
         unit, combatOnly = source, gated
     end
     if #members > 1 then
         if not (ns.TBBGroupGrow and ns.TBBGroupSpacing and S.createBarFlow and S.placeBarFlow
             and type(AK.AddGroupToContainer) == "function") then
-            return "CDM default (group layout API unavailable)"
+            return "EUI CDM Default (group layout API unavailable)"
         end
         local gid = ns.TBBBarGroupID(bars[first])
         grow, gap = ns.TBBGroupGrow(gid):upper(), ns.TBBGroupSpacing(gid)
@@ -732,11 +732,11 @@ function S.refreshBars(automatic)
     if not automatic then wipe(rejected) end
     unavailable = nil
     if ns._euisdTBBEngine or ns._euisdTBBTick then
-        unavailable = "restore the original CDM files first"
+        unavailable = "restore the original EUI CDM files first"
     elseif not (ns.GetTBBFrame and ns.TBBTimerTwin_Set and ns.TBBTwin_Restyle
         and ns.BuildTrackedBuffBars and ns.UpdateTrackedBuffBarTimers and ns.GetTrackedBuffBars
         and AK.CreateContainerShell and AK.AddSlotToContainer and AK.FinishContainer and AK.ReleaseContainer) then
-        unavailable = "unsupported CDM or AuraKit version"
+        unavailable = "unsupported EUI CDM or AuraKit version"
     end
     enabled = not S.failed and not unavailable and S.hasBarChoices()
     local ok, err = pcall(synchronize)
@@ -757,7 +757,7 @@ function S.barStatus(index, cfg)
     if preview then
         -- CDM draws the preview, so sync hasn't populated group diagnostics.
         local _, reason = S.barSource(cfg, index)
-        return reason or "CDM preview"
+        return reason or "EUI CDM preview"
     end
     if statuses[index] then return statuses[index] end
     if slot and slot.error then return "target refresh failed, switch targets" end

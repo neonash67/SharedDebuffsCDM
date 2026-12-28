@@ -39,7 +39,7 @@ S.menu = "Open EllesmereUI options to load the picker."
 local db
 local function command(arg)
     if arg == "" then return "messages" end
-    if arg == "overview" then return "overview" end
+    if arg == "summary" or arg == "overview" then return "overview" end
     if arg == "bars" or arg == "cooldowns" or arg == "buffs" or arg == "messages" then return arg end
     if S.failed or not S.ready then return "overview" end
     if S.barCommand(arg) then return end
@@ -53,8 +53,8 @@ local function command(arg)
         if S.fixed then S.stopFlow() else wipe(S.flowIssues) end
         S.syncTracking()
         ns.QueueReanchor()
-        say(S.fixed and "Fixed slots (v2 layout). Your spell choices are unchanged."
-            or "Automatic layout. Your spell choices are unchanged.", "accent")
+        say(S.fixed and "Fixed Layout. Your spell choices are unchanged."
+            or "Automatic Layout. Your spell choices are unchanged.", "accent")
         return
     end
     if arg == "reset" then
@@ -65,20 +65,33 @@ local function command(arg)
     say("Unknown command. Type /sdb help for the full command list.", "error")
 end
 
+-- Keep detailed placement states intact for diagnostics. Translate them only in player reports.
+local function trackingStatus(status)
+    if not status then return "Waiting for Layout" end
+    if status:find("^dynamic on ") then return (status:gsub("^dynamic on ", "Tracking Active - Automatic Layout on ")) end
+    if status:find("^fixed on ") then return (status:gsub("^fixed on ", "Tracking Active - Fixed Layout on ")) end
+    if status:find("^shared slot ready on ") then return (status:gsub("^shared slot ready on ", "Tracking Active - Fixed Layout on ")) end
+    if status:find("^timer ready on ") or status:find("^stacks ready on ") then
+        return "Tracking Active " .. status:match("(on .*)")
+    end
+    if status:find("^timer unavailable") then return (status:gsub("^timer unavailable", "Unavailable")) end
+    return status
+end
+
 function S.reportStatus(tab, say)
     if tab == "bars" and S.ready and not S.failed then
         S.barCommand("bars", say)
         return
     end
     if tab == "overview" or S.failed or not S.ready then
-        say(version .. "  /  CDM " .. cdmVersion .. "  /  " .. (S.failed or S.menu), S.failed and "error" or "accent")
+        say(version .. "  /  EUI CDM " .. cdmVersion .. "  /  " .. (S.failed or S.menu), S.failed and "error" or "accent")
         if S.glowWarning then say(S.glowWarning, "warning") end
         if S.barMenuWarning then say(S.barMenuWarning, "warning") end
         if S.lastError then say("Last error this session: " .. S.lastError, "error") end
         if S.failed or not S.ready then return end
         say("Use /sdb bars to view Tracking Bar choices and status.")
-        say(S.fixed and "Fixed slots. /sdb auto to enable compact rows."
-            or "Automatic layout. /sdb fixed restores v2 spacing.")
+        say(S.fixed and "Fixed Layout. /sdb auto enables Automatic Layout."
+            or "Automatic Layout. /sdb fixed enables Fixed Layout.")
         local last = S.lastLayoutBlocker
         if last then
             local label = C_Spell.GetSpellName(last.id)
@@ -86,7 +99,7 @@ function S.reportStatus(tab, say)
             if not E.IsSecret(label) and type(label) == "string" and label ~= "" then
                 spell = label .. " (" .. spell .. ")"
             end
-            say("Last spell to block automatic layout on " .. last.bar .. " - " .. spell .. ", " .. last.reason .. ".", "warning")
+            say("Last spell to block Automatic Layout on " .. last.bar .. " - " .. spell .. ", " .. last.reason .. ".", "warning")
         end
         for key, issue in pairs(S.flowIssues) do
             local retry = issue.retry == "waiting" and "One retry pending out of combat."
@@ -98,39 +111,49 @@ function S.reportStatus(tab, say)
         end
     end
     if tab ~= "cooldowns" then
-        if tab == "buffs" and not next(S.entries) then say("Choose Shared Debuffs on a Buffs icon to enable sharing.") end
+        if tab == "buffs" and not next(S.entries) then say("Choose Shared Debuffs on a Buff icon to enable sharing.") end
         for cd, rec in pairs(S.entries) do
             local label = C_Spell.GetSpellName(rec.sid)
             if E.IsSecret(label) or type(label) ~= "string" or label == "" then label = tostring(rec.sid) end
-            local source = rec.custom and ("custom " .. rec.sid) or ("CDM " .. cd)
+            local source = rec.custom and ("Custom Spell " .. rec.sid) or ("Blizzard CDM ID " .. cd)
             local member = rec.equivalent and S.pairMember(rec.sid)
-            local mode = member and (rec.conflict and "target, conflicting effect on this bar"
-                or (member.related and "target + related effects" or "target + equivalents")) or rec.unit
-            say(label .. " (" .. mode .. ", " .. source .. ") - " .. (rec.status or "waiting for layout"),
+            local mode = S.barSourceLabels[rec.unit] or "Any Caster"
+            if member then
+                mode = rec.conflict and (mode .. ", conflicting effect on this bar") or S.groupLabel(rec.sid)
+            end
+            say(label .. " (" .. mode .. ", " .. source .. ") - " .. trackingStatus(rec.status),
                 rec.conflict and "warning" or nil)
         end
     end
     if tab == "buffs" then return end
     if tab == "cooldowns" and not next(S.cooldownIcons) and not next(S.stackIcons) then
-        say("Choose Shared Debuffs on a supported Cooldowns or Utility icon to enable sharing.")
+        say("Choose Shared Debuffs on a supported Cooldown or Utility icon to enable sharing.")
     end
     for cd, selection in pairs(S.cooldownIcons) do
         local rule = S.cooldownRule(selection)
         if S.valid(cd) and rule then
             local label = C_Spell.GetSpellName(rule.spell)
             if E.IsSecret(label) or type(label) ~= "string" or label == "" then label = tostring(rule.spell) end
-            local status = S.cooldownStatus[rule] or "waiting for layout"
-            local tone = status == "timer unavailable" and "error" or status:find("^timer ready") and "accent" or "muted"
-            if rule.source then status = "Extended (" .. rule.source .. ") - " .. status end
-            if S.timerPriorities[rule.spell] then status = status .. " - " .. S.timerPriorities[rule.spell] .. " priority" end
-            say(label .. " (cooldown, CDM " .. cd .. ") - " .. status, tone)
+            local status = trackingStatus(S.cooldownStatus[rule])
+            local tone = status:find("^Unavailable") and "error" or status:find("^Tracking Active") and "accent" or "muted"
+            local source = "Any Caster"
+            if rule.source then
+                source = "Additional Debuff Tracking (Beta) - " .. (rule.source == "personal" and "My Casts Only"
+                    or rule.source == "others" and "Other Casters Only" or "Any Caster")
+            end
+            local priority = S.timerPriorities[rule.spell]
+            if S.timerSpell(rule.spell) then
+                status = status .. " - " .. (priority == "cooldown" and "Cooldown Priority"
+                    or priority == "debuff" and "Debuff Priority" or "Separate Timers")
+            end
+            say(label .. " (Cooldown, Blizzard CDM ID " .. cd .. ") - " .. source .. " - " .. status, tone)
         end
     end
     for cd in pairs(S.stackIcons) do
         local rule = S.stackRule(cd)
         if rule then
             local source = rule.owner and "My Casts Only" or "Any Caster"
-            say("Stacks (" .. source .. ", CDM " .. cd .. ") - " .. (S.cooldownStatus[rule] or "waiting for layout"))
+            say("Show Stacks (" .. source .. ", Blizzard CDM ID " .. cd .. ") - " .. trackingStatus(S.cooldownStatus[rule]))
         end
     end
 end
@@ -171,7 +194,7 @@ end
 local function rejectStartup(message)
     S.failed = message
     say(message, "error")
-    print("Shared Debuffs - " .. message .. " Use /sdb overview for status.")
+    print("Shared Debuffs - " .. message .. " Use /sdb summary for status.")
 end
 if not E or E.IS_FOREVER ~= true or E.IS_122 then
     rejectStartup("Requires WoW Forever and a supported EllesmereUI.")
@@ -194,7 +217,7 @@ if not supports(ns, "ResolveSpellSettings", "CDM_AuraIconsPlaced", "CDM_KeptAura
     or not AK.styles or not supports(E, "IsSecret", "NewCombatQueue", "GetFontPath") or rawget(I, "broken")
     or not ns.barDataByKey or not ns.cdmBarFrames or not ns.cdmBarIcons or not ns._ecmeFC
     or type(ns._placeholderFrames) ~= "table" or not ns.ECME then
-    rejectStartup("Inactive. CDM or AuraKit integration changed. Tested offline with CDM 10.2.5.")
+    rejectStartup("Inactive. EUI CDM or AuraKit integration changed. Tested offline with EUI CDM 10.2.5.")
     return
 end
 S.ns, S.AC, S.AK = ns, AC, AK
@@ -245,7 +268,7 @@ function S.choose(cd, sid, unit, key)
         db[cd] = {sid=sid, unit=unit, equivalent=paired}
         enable(cd, sid, unit, paired)
         if S.fixed and S.entries[cd].custom then
-            say("Choice saved. Custom aura sharing needs automatic layout. Use /sdb auto to enable it.")
+            say("Choice saved. Custom Spell tracking needs Automatic Layout. Use /sdb auto to enable it.")
         end
     end
     if next(S.entries) then S.releaseBar(key) else S.stopFlow() end

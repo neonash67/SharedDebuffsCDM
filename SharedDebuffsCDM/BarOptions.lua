@@ -4,10 +4,10 @@ if S.failed then return end
 local choices = {target = true, others = true, player = true, equivalent = true, default = true}
 local settings, database
 
-S.equivalentLabel = "Any Caster + Equivalents"
+S.equivalentLabel = "Any Caster + Equivalents (Beta)"
 function S.groupLabel(sid)
     local member = S.pairMember(sid)
-    return member and member.related and "Any Caster + Related Effects" or S.equivalentLabel
+    return member and member.related and "Any Caster + Related Effects (Beta)" or S.equivalentLabel
 end
 
 local function sourceUnit(choice)
@@ -98,9 +98,9 @@ local function unsupported(bars, index, cfg, choice)
     if cfg.trackType == "cooldown" then return cooldownHint end
     if cfg.popularKey or cfg.glowBased or cfg.spellIDs then return "choose a single aura spell" end
     if not S.valid(cfg.spellID) then return "assign a spell with a real aura" end
-    if cfg.enabled == false then return "disabled in CDM" end
+    if cfg.enabled == false then return "disabled in EUI CDM" end
     if duplicateSpell(bars, index, cfg.spellID) then return "spell ID is used by multiple bars" end
-    if S.needsNativeTimer and S.needsNativeTimer(nil, cfg.spellID) then return "uses a native CDM timer" end
+    if S.needsNativeTimer and S.needsNativeTimer(nil, cfg.spellID) then return "uses a native EUI CDM timer" end
     if hasSound(cfg.buffActiveSoundKey) or hasSound(cfg.buffLostSoundKey) then
         return "turn off gain and loss sounds"
     end
@@ -161,7 +161,7 @@ function S.barChoiceBlock(current, choice, reason)
 end
 
 -- Revalidate for both menu clicks and slash commands.
-function S.setBarChoice(cfg, unit)
+function S.setBarChoice(cfg, unit, deferMenu)
     local blocked = S.barEditBlock()
     if blocked or not choices[unit] then return false, blocked end
     local index, current, reason, profile, spec = S.barChoiceState(cfg, unit)
@@ -179,7 +179,7 @@ function S.setBarChoice(cfg, unit)
         profileChoices(profile, spec, true)[cfg.spellID] = unit
     end
     S.refreshBars()
-    if S.refreshBarMenu then S.refreshBarMenu() end
+    if not deferMenu and S.refreshBarMenu then S.refreshBarMenu() end
     return true
 end
 
@@ -229,11 +229,23 @@ local function spellLabel(cfg, index)
     return "(" .. cfg.spellID .. ")"
 end
 
-S.barSourceLabels = {default="CDM Default", target="Any Caster (Target)",
-    others="Other Players Only", player="Any Caster (Player)"}
+S.barSourceLabels = {default="EUI CDM Default", target="Any Caster (Target)",
+    others="Other Casters Only", player="Any Caster (Player)"}
 
 local function sourceLabel(choice, cfg)
     return choice == "equivalent" and S.groupLabel(cfg.spellID) or S.barSourceLabels[choice]
+end
+
+function S.barExpansionLabel(spell)
+    local member = S.pairMember(spell)
+    return member and member.related and "Related Effects" or "Equivalent Debuffs"
+end
+
+function S.barResetHint()
+    if S.barUsesChecklist and S.barUsesChecklist() then
+        return "Clear all checkboxes under Shared Debuffs to restore EUI CDM Default."
+    end
+    return "Choose EUI CDM Default under Shared Debuffs."
 end
 
 function S.barGuidance(cfg, index)
@@ -248,33 +260,34 @@ function S.barGuidance(cfg, index)
         if not unit then a, b, unit, otherUnit, i = b, a, otherUnit, unit, index end
         local reason = unsupported(bars, i, bars[i])
         if reason then
-            return "Group sharing paused. Check " .. b .. " before changing Shared Debuffs (" .. reason .. ")"
+            return "Tracking Paused. Check " .. b .. " before changing Shared Debuffs (" .. reason .. ")"
         end
         if not otherUnit then
-            return "Group sharing paused. To use the same source as " .. a .. ", set Shared Debuffs to "
+            return "Tracking Paused. To use the same source as " .. a .. ", set Shared Debuffs to "
                 .. sourceLabel(sourceUnit(unit)) .. " on " .. b
         end
-        return "Group sharing paused. " .. a .. " uses " .. sourceLabel(unit, cfg) .. " and " .. b .. " uses "
+        return "Tracking Paused. " .. a .. " uses " .. sourceLabel(unit, cfg) .. " and " .. b .. " uses "
             .. sourceLabel(otherUnit, other) .. ". Set Shared Debuffs to the same source on both bars"
     end
     local first = S.barCombatOnly(cfg) and "In Combat" or "Always"
     local second = S.barCombatOnly(other) and "In Combat" or "Always"
-    return "Group sharing paused. " .. a .. " uses " .. first .. " and " .. b .. " uses " .. second
-        .. ". To match visibility, set Shared Debuffs to CDM Default, change Visibility, then reselect "
-        .. sourceLabel(unit, cfg)
+    local restore = unit == "equivalent" and S.barUsesChecklist and S.barUsesChecklist()
+        and S.barExpansionLabel(cfg.spellID) or sourceLabel(unit, cfg)
+    return "Tracking Paused. " .. a .. " uses " .. first .. " and " .. b .. " uses " .. second
+        .. ". " .. S.barResetHint() .. " Match visibility, then reselect " .. restore
 end
 
 local function report(bars, index, cfg, profile, spec, emit)
     local unit = savedChoice(cfg, profile, spec)
     local reason = unsupported(bars, index, cfg, unit)
     if not reason and unit then
-        reason = (S.barStatus and S.barStatus(index, cfg)) or "waiting for CDM"
+        reason = (S.barStatus and S.barStatus(index, cfg)) or "Waiting for EUI CDM"
     end
     local tone = reason == "shared" and "accent" or (reason and "warning" or "normal")
-    if unit == "equivalent" and S.pairMember(cfg.spellID) and S.pairMember(cfg.spellID).related then unit = "related effects" end
-    if unit == "others" then unit = S.barSourceLabels.others end
-    emit("Tracking Bar " .. index .. " " .. spellLabel(cfg) .. " - " .. (unit or "default")
-        .. " (" .. (reason or "CDM controls this bar") .. ").", tone, cfg, index, profile, spec)
+    local source = sourceLabel(unit or "default", cfg)
+    if reason == "shared" then reason = "Tracking Active" end
+    emit("Tracking Bar " .. index .. " " .. spellLabel(cfg) .. " - " .. source
+        .. (reason and (" (" .. reason .. ")") or "") .. ".", tone, cfg, index, profile, spec)
 end
 
 local function usage()
@@ -301,7 +314,7 @@ function S.barCommand(arg, emit)
     end
     local bars, profile, spec = activeBars()
     if not bars or not bars[1] then
-        emit("No Tracking Bars are available in the active CDM profile.")
+        emit("No Tracking Bars are available in the active EUI CDM profile.")
         return true
     end
     if arg == "bars" then

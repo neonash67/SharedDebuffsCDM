@@ -388,7 +388,7 @@ local function newCooldownDriver(rule)
     local function place()
         local profile = ns.ECME.db and ns.ECME.db.profile
         if failed then return "timer unavailable, use /reload", "bind_failed" end
-        if not (profile and profile.cdmBars and profile.cdmBars.enabled) then return "CDM disabled", "cdm_off" end
+        if not (profile and profile.cdmBars and profile.cdmBars.enabled) then return "EUI CDM disabled", "cdm_off" end
         local icon, bar, key, source = findCooldownIcon(rule)
         if not icon then return "waiting for a unique cooldown icon", "no_match" end
         if lastIcon and (lastIcon ~= icon or lastBar ~= bar) then moves = moves + 1 end

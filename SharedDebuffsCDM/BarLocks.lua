@@ -2,7 +2,6 @@ if EUI_CLIENT_BLOCKED then return end
 local _, S = ...
 local E = EllesmereUI
 
-local unavailable = "To edit this setting, set Shared Debuffs to CDM Default."
 local thresholds = {
     ["Enable Stack Threshold"] = "toggle",
     ["Stack Threshold"] = "slider",
@@ -58,7 +57,7 @@ local function disable(spec, blocked, fallback)
     local nativeTip = spec.disabledTooltip ~= nil and spec or fallback or spec
     result.disabled = function() return blocked() or value(spec.disabled) end
     result.disabledTooltip = function()
-        if blocked() then return unavailable end
+        if blocked() then return S.barResetHint() end
         return value(nativeTip.disabledTooltip)
     end
     result.rawTooltip = function() return blocked() or value(nativeTip.rawTooltip) end
@@ -78,7 +77,7 @@ end
 local function borderTexture(cfg, locked)
     local result = copy(cfg)
     result.disabledValues = function(key)
-        if locked() and key ~= "solid" then return E.L(unavailable) end
+        if locked() and key ~= "solid" then return E.L(S.barResetHint()) end
         if cfg.disabledValues then return cfg.disabledValues(key) end
         if cfg.itemDisabled and cfg.itemDisabled(key) then
             local tip = cfg.itemDisabledTooltip
@@ -184,7 +183,7 @@ function S.installBarLocks(isPage, locked)
             block:SetAllPoints()
             block:SetFrameLevel(swatch:GetFrameLevel() + 11)
             block:EnableMouse(true)
-            block:SetScript("OnEnter", function() E.ShowWidgetTooltip(swatch, E.L(unavailable)) end)
+            block:SetScript("OnEnter", function() E.ShowWidgetTooltip(swatch, E.L(S.barResetHint())) end)
             block:SetScript("OnLeave", E.HideWidgetTooltip)
             local function refreshBlock() block:SetShown(locked() and true or false) end
             E.RegisterWidgetRefresh(refreshBlock)

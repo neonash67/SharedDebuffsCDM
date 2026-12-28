@@ -123,7 +123,7 @@ local function settings(original, frame, id, key)
 end
 local function fail(err)
     if S.failed then return end
-    S.failed = "Stopped after integration error. " .. (type(err) == "string" and not secret(err) and err or "Check CDM compatibility.")
+    S.failed = "Stopped after integration error. " .. (type(err) == "string" and not secret(err) and err or "Check EUI CDM compatibility.")
     if S.refreshBars then S.refreshBars() end
     S.syncTracking()
     if S.stopFlow then pcall(S.stopFlow) end
@@ -308,7 +308,7 @@ local function bindIcon(rec, icon, key, bd, bar, placeholder)
         local sid = placeholder and icon._phSpellID or S.viewerSettingsID(ns._ecmeFC[icon], rec.sid)
         local ss = S.resolve(icon, sid, ns.GetBarSpellData(key), key)
         if nativeMissing(bd, ss) then
-            rec.status = "Show When Missing on " .. key .. " (CDM handles this icon, sharing paused)"
+            rec.status = "Show When Missing on " .. key .. " (EUI CDM handles this icon, Tracking Paused)"
             return
         end
         local mode = ss and ss.alwaysShow
@@ -317,7 +317,7 @@ local function bindIcon(rec, icon, key, bd, bar, placeholder)
         end
     end
     if not placeholder then
-        rec.status = "native CDM icon on " .. key .. (rec.note or "")
+        rec.status = "native EUI CDM icon on " .. key .. (rec.note or "")
         return
     end
     if not rec.view then
@@ -336,8 +336,8 @@ end
 -- CDM may still be collecting its icons. Stop overriding this key immediately,
 -- but leave the row, hooks and layout queue alone until placement or OnUpdate.
 local function pause(key, err)
-    local why = not secret(err) and type(err) == "string" and err or "CDM integration unavailable"
-    S.flowIssues[key] = {native=true, pending=true, message="Sharing paused. " .. why}
+    local why = not secret(err) and type(err) == "string" and err or "EUI CDM integration unavailable"
+    S.flowIssues[key] = {native=true, pending=true, message="Tracking Paused. " .. why}
 end
 
 -- CDM has filled the entire bar by the time a slot callback can fail.
@@ -367,7 +367,7 @@ local function finishPauses(slotKey)
                 else owner = routedBar(rec) or rec.bar or rec.packed end
                 if owner == key then
                     rec.bar, rec.packed, rec.pausedAt = nil, nil, key
-                    rec.status = "sharing paused on " .. S.barName(key)
+                    rec.status = "Tracking Paused on " .. S.barName(key)
                     if rec.view and not pcall(rec.view.disable) then
                         rec.status = rec.status .. " (slot cleanup failed, use /reload)"
                     end
@@ -396,8 +396,8 @@ local function collect()
         if not r.pausedAt or not S.nativeOnly(r.pausedAt) then
             r.pausedAt = nil
             if r.custom then
-                r.status = S.fixed and "CDM default (custom sharing needs /sdb auto)"
-                    or "no eligible custom aura on an enabled bar"
+                r.status = S.fixed and "EUI CDM Default (custom sharing needs /sdb auto)"
+                    or "no eligible Custom Spell on an enabled bar"
             else
                 r.status = "no tracked icon on an enabled bar"
             end

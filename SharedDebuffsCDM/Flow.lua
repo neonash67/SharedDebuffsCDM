@@ -27,7 +27,7 @@ local function reason(bd)
        (E.GetHeightMatchTarget and E.GetHeightMatchTarget(id)) then return "size matching" end
     if not (AK.CreateContainerShell and AK.AddGroupToContainer and AK.FinishContainer
         and AK.SetContainerPadding and AC.SnapPx and ns.IsPlaceholderRenderHidden
-        and ns._missingFlipBars and ns.CDMApplyVisibility) then return "CDM layout API unavailable" end
+        and ns._missingFlipBars and ns.CDMApplyVisibility) then return "EUI CDM layout API unavailable" end
 end
 
 -- Keep the entire chain off both the bar and the Blizzard viewer. In
@@ -448,7 +448,7 @@ end
 local function fallback(key, err, transient)
     S.trace("layout_failure")
     local why = not secret(err) and type(err) == "string" and err or "layout unavailable"
-    local issue = {message = "Fixed slots. " .. why}
+    local issue = {message = "Fixed Layout. " .. why}
     if transient and not issues[key] then
         issue.retry = "waiting"
         if InCombatLockdown() then S.afterCombat.Defer("layout", S.retryFlow) end
@@ -572,7 +572,7 @@ end
 function S.yieldBar(key)
     local masked = masks[key]
     release(key)
-    S.say(S.barName(key) .. " - Sharing paused. Using stock CDM. See /sdb overview.", "warning")
+    S.say(S.barName(key) .. " - Tracking Paused. Using stock EUI CDM. See /sdb summary.", "warning")
     if not masked then ns.QueueReanchor() end
 end
 
@@ -606,7 +606,7 @@ local function collectBar(key, icons, bd, bar, sd)
     local previous = masks[key]
     local changedMode = (first ~= nil) ~= (type(previous) == "table")
     if pending and row.pending and (not changedMode or row.pending >= 2) then
-        fallback(key, "CDM did not confirm icon visibility.", true)
+        fallback(key, "EUI CDM did not confirm icon visibility.", true)
         return "layout paused"
     end
     local left, right
@@ -643,7 +643,7 @@ local function noteFallback(key, icons, why, sd)
     end
     for sid, rec in pairs(S.custom) do
         if S.isCustomAura(sd, sid) then
-            rec.status = "CDM default on " .. S.barName(key) .. " (" .. why .. ")"
+            rec.status = "EUI CDM Default on " .. S.barName(key) .. " (" .. why .. ")"
         end
     end
 end

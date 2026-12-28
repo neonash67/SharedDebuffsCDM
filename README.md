@@ -20,7 +20,7 @@ Available on [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-f
 
 - **Buffs & Cooldowns** — Right-click a supported icon and select **Shared Debuffs**.
 - **Tracking Bars** — Select a bar and open **Shared Debuffs** under Display.
-- **Commands** — Type `/sdb` for **Commands & Reports**. Use `/sdb overview` for a summary of your settings.
+- **Commands** — Type `/sdb` to open **Commands & Reports** or `/sdb summary` for a quick overview.
 
 ---
 
@@ -28,22 +28,28 @@ Available on [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-f
 
 ### Shared Tracking
 
-Enable shared tracking on individual spells to display supported buffs and debuffs applied by other players alongside your own.
+On standard Buff and Cooldown icons, tick **Other Casters** to include other players alongside your own casts.
 
-For example, track Battle Shout applied by another warrior, helping you avoid unnecessary refreshes.
+For example, track Battle Shout applied by another warrior to avoid unnecessary refreshes.
+
+On **Thunder Clap** and **Mortal Strike** cooldowns, choose each source independently. Tick both **My Casts** and **Other Casters** to track everyone.
 
 ### Buffs & Tracking Bars
 
 Extend your existing Buff icons and Tracking Bars to track buffs and debuffs applied by other players, including equivalent debuffs and related effects.
 
-Tracking Bars also support grouped layouts and an **Other Casters Only** option (labelled **Other Players Only** in 1.3.0) to exclude debuffs applied by you and your pet.
+For a Custom Spell with both options, choose **Any Caster (Target)** for an enemy debuff or **Any Caster (Player)** for a buff on you.
+
+Tracking Bars support grouped layouts. Choose **Other Casters Only** to exclude debuffs applied by you and your pet. Clear all checkboxes under **Shared Debuffs** to restore **EUI CDM Default**.
 
 ![Tracking Bars above cooldown icons](images/gameplay.png)
 
-### Equivalent Debuffs & Related Effects (Buffs & Tracking Bars)
+### Equivalent Debuffs & Related Effects (Beta)
 
-- **Any Caster + Equivalents (Beta)** — Automatically switch between supported equivalent debuffs in a single slot, e.g. Expose Armor replacing Sunder Armor.
-- **Any Caster + Related Effects (Beta)** — Track similar abilities from multiple classes, such as stuns, disarms and taunts, in a single slot.
+Both options track effects from any caster. If your Tracking Bar uses **Other Casters Only**, switch to **Any Caster** first. Choose **Any Caster (Target)** if both units appear. Clear the option to keep tracking just the original spell.
+
+- **Equivalent Debuffs** — Automatically switch between supported equivalent debuffs in a single slot, e.g. Expose Armor replacing Sunder Armor.
+- **Related Effects** — Track similar abilities from multiple classes, such as stuns, disarms and taunts, in a single slot.
 
 ![Expose Armor displayed in the Sunder Armor slot](images/expose-armor-preview.png)
 
@@ -59,13 +65,11 @@ Customise individual Cooldown icons with three timer display options.
 
 ### Sunder Armor Stacks (Cooldowns Only)
 
-Enable **Show Stacks** to display the current Sunder Armor stack count directly on your Cooldown icon. Combine with **Any Caster** to include stacks applied by other warriors.
+Enable **Show Stacks** to display the current Sunder Armor stack count directly on your Cooldown icon. Combine with **Other Casters** to include stacks applied by other warriors.
 
 ### Additional Debuff Tracking (Beta) — Cooldowns & Utility
 
-Track debuff timers that EUI CDM doesn’t normally show on Cooldown icons. Enable **Duration Text** and open **Shared Debuffs → Aura Tracking**. Choose **Track My Debuffs** or, where available, **Track Other Casters' Debuffs**. Enable both to track **Any Caster**.
-
-In 1.3.0, these checkboxes are labelled **Track My Debuffs (Extended)** and **Track Other Players' Debuffs**.
+Enable **Duration Text** and open **Shared Debuffs**. For Thunder Clap and Mortal Strike, tick **My Casts**, **Other Casters** or both. Stormstrike and Blast Wave support **My Casts** only. Leave all boxes unticked to use **EUI CDM Default**.
 
 ---
 
@@ -73,7 +77,7 @@ In 1.3.0, these checkboxes are labelled **Track My Debuffs (Extended)** and **Tr
 
 Feedback, bug reports and feature requests are welcome through [CurseForge Comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [GitHub Issues](https://github.com/neonash67/SharedDebuffsCDM/issues).
 
-**Generate Spell Report** — In 1.3.0, select **Report Spell Issue** where available and press Ctrl+C to copy the report. Please include the following details.
+Use **Generate Spell Report** where available, then press Ctrl+C to copy the selected report. Please include the following details.
 
 - Your Shared Debuffs and EllesmereUI versions.
 - The affected spell or ability.

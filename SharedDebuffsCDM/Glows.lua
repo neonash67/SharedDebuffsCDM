@@ -10,7 +10,7 @@ local tracked = {}
 local assignments
 local serial = 0
 local events = CreateFrame("Frame")
-local drawError = "CDM could not draw an effect. Check its settings and reload."
+local drawError = "EUI CDM could not draw an effect. Check its settings and reload."
 
 local function warn(why)
     S.glowWarning = "Glow skipped. " .. why
@@ -107,7 +107,7 @@ end
 
 function S.glowLimit(o, sid, mode)
     if mode == "USABLE" then
-        return "Shared Debuffs tracks auras. Glow When Usable needs the original CDM button."
+        return "Shared Debuffs tracks auras. Glow When Usable needs the original EUI CDM button."
     end
     if not S.valid(sid) then return end
     if o.ids[sid] then
@@ -441,7 +441,7 @@ local function sync(o, parent, anchor, entries, bd, ss, w, h)
             elseif S.valid(sid) and (not e.mode or e.mode == "ACTIVE" or e.mode == "MISSING") then
                 if (not o.ids[sid] and e.mode ~= "MISSING" and e.stackEnabled)
                     or (andID and S.valid(andID) and shared(andID)) then
-                    warn("A separate shared trigger or a stack rule on another icon needs native CDM.")
+                    warn("A separate shared trigger or a stack rule on another icon needs native EUI CDM.")
                 else
                     add(e, e.glowStyle or 1, e.mode ~= "MISSING" and e.stackEnabled and (e.stackThreshold or 2), e.stackOperator)
                 end

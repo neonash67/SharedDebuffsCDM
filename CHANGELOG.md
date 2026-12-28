@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.1
+
+Choose whose casts to track directly under **Shared Debuffs**. Your existing settings carry over.
+
+### Buffs & Cooldowns
+
+- On standard icons, tick **Other Casters** to include other players alongside your own casts.
+- On **Thunder Clap** and **Mortal Strike** cooldowns, tick **My Casts**, **Other Casters** or both. Clear both to restore **EUI CDM Default**. Your **Timer Priority** setting stays the same.
+- On Buff icons, tick **Equivalent Debuffs** or **Related Effects** to include matching effects from any caster.
+
+### Tracking Bars
+
+- Open **Display → Shared Debuffs**. The checklist stays open while you make changes. Clear all boxes to restore **EUI CDM Default**.
+- **Other Casters Only** excludes you and your pet. Switch to **Any Caster** to unlock **Equivalent Debuffs** or **Related Effects**.
+
+### Commands & Reports
+
+- Type `/sdb summary` for a quick overview. `/sdb overview` still works.
+- If a spell is unavailable, hover for an explanation or choose **Generate Spell Report** where available.
+
 ## 1.3.0
 
 See when your ability is ready and how long the debuff will last on the same Cooldown icon. New tracking options start off. Right-click a supported icon and open **Shared Debuffs** to get started.

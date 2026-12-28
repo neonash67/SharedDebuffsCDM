@@ -1,41 +1,91 @@
 # Shared Debuffs for EllesmereUI CDM
 
-Track debuff timers and stacks on your target and supported buffs on yourself, including effects from other players.
+**Buffs • Tracking Bars • Cooldowns**
 
-Find **Shared Debuffs** in the Cooldown Manager in [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) for WoW Forever. Sharing is opt-in for each spell.
+Track buffs and debuffs applied by you and other players within your existing EllesmereUI CDM setup. Choose which spells to track and customise how their timers and stacks are displayed.
 
-![Two active Tracking Bars above CDM icons showing a debuff timer and four stacks](https://github.com/user-attachments/assets/6d1e45cf-dbc1-4a91-965d-713b852e39b1)
+## Supported CDM Categories
 
-## Setup
+- **Buffs** — Monitor active buffs and debuffs from other players.
+- **Tracking Bars** — Display shared durations and stacks on your existing bars.
+- **Cooldowns** — Track shared effects alongside your ability cooldowns.
 
-- **Buffs** — Right-click a tracked icon in the bar preview and choose **Shared Debuffs → Any Caster**.
-- **Tracking Bars** — Select a bar and open **Shared Debuffs** under Display. Choose **Other Players Only** to exclude casts by you and your pet on an enemy. Use the Duration Text settings to show decimals. Grouped bars need matching visibility, size and scale.
-- **Cooldowns and Utility (Beta)** — Right-click an eligible icon and open **Shared Debuffs**. Choose **Any Caster** directly or under **Aura Tracking**. Extended tracking (Beta) offers separate choices for your own debuffs and other players’ debuffs where supported. Use **Timer Priority** or **Show Stacks** where available.
+---
 
-## Equivalent debuffs and related effects (Beta)
+## Features & Customisation
 
-Choose **Any Caster + Equivalents** where offered to show the active matching debuff in one slot. Choose **Any Caster + Related Effects** to see one matching effect from a supported group. The changelog lists the groups.
+### Shared Tracking
 
-![CDM row showing an equivalent debuff timer in the second slot](images/expose-armor-preview.png)
+Enable shared tracking on individual spells to display supported buffs and debuffs applied by other players alongside your own.
+
+For example, track Battle Shout applied by another warrior, helping you avoid unnecessary refreshes.
+
+### Buffs & Tracking Bars
+
+Extend your existing Buff icons and Tracking Bars to track buffs and debuffs applied by other players, including equivalent debuffs and related effects.
+
+Tracking Bars also support grouped layouts and an **Other Players Only** option to exclude debuffs applied by you and your pet.
+
+![Tracking Bars above cooldown icons](images/gameplay.png)
+
+### Equivalent Debuffs & Related Effects (Buffs & Tracking Bars) — Beta
+
+- **Equivalent Debuffs** — Automatically switch between supported equivalent debuffs in a single slot, e.g. Expose Armor replacing Sunder Armor.
+- **Related Effects** — Track similar abilities from multiple classes, such as stuns, disarms and taunts, in a single slot.
+
+![Expose Armor displayed in the Sunder Armor slot](images/expose-armor-preview.png)
+
+### Timer Priority (Cooldowns Only) — Beta
+
+Customise individual Cooldown icons with three timer display options.
+
+- **Separate Timers** — Keep both timers in separate positions.
+- **Cooldown Priority** — Prioritise your ability cooldown until it finishes.
+- **Debuff Priority** — Prioritise the remaining debuff duration.
+
+![Timer Priority menu with Debuff Priority selected](images/timer-priority.png)
+
+### Sunder Armor Stacks (Cooldowns Only)
+
+Enable **Show Stacks** to display the current Sunder Armor stack count directly on your Cooldown icon. Combine with **Any Caster** to include stacks applied by other warriors.
+
+### Extended Tracking (Cooldowns & Utility) — Beta
+
+Track the remaining duration of debuffs that CDM doesn't normally display on your ability icons, including those applied by other players where supported.
+
+---
+
+## Getting Started
+
+Right-click a supported Cooldown or Buff icon, or open the Display settings of a Tracking Bar, to access **Shared Debuffs**.
 
 ## Commands
 
-- `/sdb` opens the Shared Debuffs command window. `/cdmdebuffs` also works.
-- Use the sidebar for Overview, Tracking Bars, Cooldowns and Buffs reports. Filter the output or select text and press Ctrl+C.
-- Click **Help** for additional commands or type `/sdb help` for the full list in chat.
+Type `/sdb` to open the Shared Debuffs command window.
 
-## Installation
+---
 
-Install from [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm) or [Wago Addons](https://addons.wago.io/addons/shareddebuffscdm). For manual installation, download the ZIP from [GitHub Releases](https://github.com/neonash67/SharedDebuffsCDM/releases/latest) and extract the inner SharedDebuffsCDM folder into WoW Forever’s Interface/AddOns folder. Keep your WTF folder to preserve saved choices.
+## Requirements & Installation
 
-## Requirements and credits
+Requires [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) with the Cooldown Manager enabled.
 
-Requires WoW Forever and EllesmereUI with CDM enabled. The release is listed for Forever 1.60.1 and 1.60.2. Shared Debuffs is an unofficial companion.
+Available on [CurseForge](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm), [Wago](https://addons.wago.io/addons/shareddebuffscdm) and [GitHub](https://github.com/neonash67/SharedDebuffsCDM/releases).
 
-Spell data comes from Blizzard Entertainment via [Wago Tools](https://wago.tools/). Screenshots show World of Warcraft and EllesmereUI by Ellesmere. The original code and documentation use the MIT License. Development and design were AI-assisted.
+## Feedback & Support
 
-[Player guide](SharedDebuffsCDM/README.txt) · [Changelog](CHANGELOG.md) · [Credits](CREDITS.md) · [MIT License](LICENSE)
+Feedback, bug reports and feature requests are welcome through [CurseForge Comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [GitHub Issues](https://github.com/neonash67/SharedDebuffsCDM/issues).
 
-## Feedback and support
+When reporting an issue, please include:
 
-Share a feature idea or tell us what went wrong in the [CurseForge comments](https://www.curseforge.com/wow/addons/shared-debuffs-for-ellesmereui-cdm/comments) or [on GitHub](https://github.com/neonash67/SharedDebuffsCDM/issues). If a spell menu offers **Report Spell Issue**, review and copy the report into your issue or comment. Include what you expected and the steps to reproduce it.
+- Your Shared Debuffs and EllesmereUI versions.
+- The affected spell or ability.
+- A brief description of the issue.
+- Screenshots or `/sdb` reports where possible.
+
+---
+
+## Credits & Disclaimer
+
+Shared Debuffs is an unofficial companion addon for EllesmereUI, developed for WoW Forever.
+
+Spell data is sourced from Blizzard Entertainment via [Wago Tools](https://wago.tools/) and in-game research. Screenshots feature World of Warcraft and EllesmereUI by Ellesmere. Original code and documentation are released under the MIT License. Development and design were AI-assisted.

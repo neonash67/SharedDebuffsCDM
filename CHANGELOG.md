@@ -2,121 +2,65 @@
 
 ## 1.3.1
 
-Choose whose casts to track directly under **Shared Debuffs**. Your existing settings carry over.
-
-### Buffs & Cooldowns
-
-- On standard icons, tick **Other Casters** to include other players alongside your own casts.
-- On **Thunder Clap** and **Mortal Strike** cooldowns, tick **My Casts**, **Other Casters** or both. Clear both to restore **EUI CDM Default**. Your **Timer Priority** setting stays the same.
-- On Buff icons, tick **Equivalent Debuffs** or **Related Effects** to include matching effects from any caster.
-
-### Tracking Bars
-
-- Open **Display → Shared Debuffs**. The checklist stays open while you make changes. Clear all boxes to restore **EUI CDM Default**.
-- **Other Casters Only** excludes you and your pet. Switch to **Any Caster** to unlock **Equivalent Debuffs** or **Related Effects**.
-
-### Commands & Reports
-
-- Type `/sdb summary` for a quick overview. `/sdb overview` still works.
-- If a spell is unavailable, hover for an explanation or choose **Generate Spell Report** where available.
+- Redesigned the **Shared Debuffs** menus with clearer caster selection and consistent naming across Buff icons, Cooldown icons and Tracking Bars.
+- Tracking Bar selections now stay open while settings are adjusted.
+- **Equivalent Debuffs** and **Related Effects** (Beta) now have dedicated checkboxes on supported displays.
+- Added `/sdb summary` and improved explanations and reporting for unavailable tracking options.
+- Existing tracking choices and **Timer Priority** settings are preserved.
 
 ## 1.3.0
 
-See when your ability is ready and how long the debuff will last on the same Cooldown icon. New tracking options start off. Right-click a supported icon and open **Shared Debuffs** to get started.
+### Cooldowns & Utility
 
-### Cooldowns & Utility (Beta)
-
-- Under **Timer Priority**, choose **Separate Timers** (default), **Cooldown Priority** to put the cooldown first until it finishes, or **Debuff Priority** to keep the debuff in the main position.
-- **Sunder Armor** can now show stacks in the bottom-right corner. Enable **Show Stacks** and choose **Any Caster** to include stacks from other warriors.
-- **Additional Debuff Tracking (Beta)** — For **Thunder Clap** and **Mortal Strike**, enable **Duration Text** and open **Aura Tracking**. Select **Track My Debuffs (Extended)**, **Track Other Players' Debuffs** or both for **Any Caster**. **Blast Wave** and **Stormstrike** support your own debuffs only.
-- **War Stomp** now supports **Shared Tracking**. **Disarm** and **Riposte** each track only the selected spell on Cooldown icons. **Concussion Blow** sharing is disabled on Cooldown icons because casts can overlap.
+- Added **Timer Priority** (Beta), with separate timers and options to prioritise the ability cooldown or debuff duration.
+- Added Sunder Armor stack display and shared tracking for War Stomp cooldown icons.
+- Added **Additional Debuff Tracking** (Beta) for Thunder Clap and Mortal Strike from any caster, and for personal Blast Wave and Stormstrike debuffs.
+- Disarm and Riposte cooldown icons now track their own spells only. Concussion Blow shared cooldown tracking is disabled due to overlapping casts.
 
 ### Buffs & Tracking Bars
 
-Choose **Any Caster + Related Effects** (Beta) to follow one active effect from a group in a single slot. If effects overlap, the game picks one timer.
-
-- **Disarms** — Disarm, Riposte, Chimera Shot – Scorpid and the pet ability Mine!
-- **Stuns** — Hammer of Justice, Kidney Shot, Bash, Concussion Blow and War Stomp.
-- **Taunts** — Taunt, Growl, Mocking Blow, Challenging Shout and Challenging Roar.
-
-On Tracking Bars, **Other Casters Only** (labelled **Other Players Only** in 1.3.0) excludes debuffs from you and your pet. Under **Duration Text**, choose when to show tenths of a second. Whole seconds now appear without the “s” suffix.
+- Added **Related Effects** (Beta) for supported disarms, stuns and taunts, displaying one active effect at a time.
+- Added **Other Players Only** tracking on enemy Tracking Bars, excluding your own and your pet's effects.
+- Added configurable decimal timing. Whole-second durations no longer display the seconds suffix.
 
 ### Help & compatibility
 
-- Type `/sdb` for **Commands & Reports**. If tracking is unavailable, hover over the menu for an explanation. Hold **Shift** for details or select **Report Spell Issue** (the **Generate Spell Report** action in 1.3.0) where available. Press Ctrl+C to copy the report.
-- Updated cooldown overflow and specialisation visibility for EllesmereUI 10.2.5.
+- Added a **Shared Debuffs** menu, improved explanations for unavailable spells, and added spell reporting and a command window.
+- Updated compatibility with EllesmereUI 10.2.5, including cooldown overflow and specialisation visibility.
+- New tracking options are off by default.
 
 ## 1.2.0
 
-You can now see another player’s debuff timer on supported **Cooldowns** and **Utility** icons (Beta). For **Aura Tracking**, right-click an icon and choose **Track Aura From → Any Caster** in 1.2.0. Sharing starts off and your existing settings carry over.
-
-### Supported spells
-
-- **Druid** — Faerie Fire (caster ranks) and Bash.
-- **Hunter** — Concussive Shot and Scare Beast.
-- **Mage** — Cone of Cold and Frost Nova.
-- **Paladin** — Hammer of Justice, Repentance and Turn Undead.
-- **Rogue** — Riposte, Expose Armor and Gouge.
-- **Shaman** — Frost Shock.
-- **Warrior** — Sunder Armor, Disarm and Concussion Blow.
-
-EUI CDM still handles your own casts, cooldowns, global cooldown and glows. Judgement and Thunder Clap keep their usual cooldown displays. Buffs and Tracking Bars have separate settings.
-
-### Disarm & Riposte
-
-Choose **Any Caster + Equivalents** (Beta) on Disarm or Riposte to follow either spell, Chimera Shot – Scorpid or the pet ability Mine! in one slot. Choose **Any Caster** to track just the selected spell.
+- Added opt-in shared debuff timers on supported Cooldown and Utility icons (Beta), covering 16 spells across seven classes.
+- Added equivalent tracking for Disarm and Riposte (Beta), including Chimera Shot - Scorpid and the pet ability Mine!
+- Cooldown tracking remains separate from Buff icons and Tracking Bars, preserving native cooldowns, global cooldowns, glows and personal casts.
+- Existing tracking choices carry over.
 
 ## 1.1.1
 
-### Tracking fixes
-
-- Adding a spell to a Cooldown bar no longer resets or pauses its Aura Tracking.
-- Personal glows return when you recast a buff in combat. A paired icon can no longer take over a spell that has its own inactive icon on the same row.
-- Death Wish, Reckless Swings and Arcane Blast keep their EUI CDM timers. To clear an old sharing choice, select **My Casts Only**.
-
-### Tracking Bars & settings
-
-- EUI CDM takes over a group when two bars track overlapping spell ranks. Remove the duplicate ranks to resume sharing.
-- Open icon menus now respect the lock while you edit specialisation overrides.
-- Loading screens and UI scale changes no longer trigger repeated attempts to reconnect a Tracking Bar that failed to initialise.
+- Fixed Cooldown bar assignments resetting or pausing aura tracking.
+- Restored personal glows on combat recasts and prevented paired icons from taking over independently assigned spells.
+- Preserved native EUI CDM timers for Death Wish, Reckless Swings and Arcane Blast.
+- Improved Tracking Bar conflict handling for groups with overlapping spell ranks.
+- Improved menu locking during specialisation overrides and prevented repeated binding attempts after loading screens or UI scale changes.
 
 ## 1.1.0
 
-### Equivalent Debuffs (Beta)
-
-Track two alternative debuffs in one Buff icon or Tracking Bar. For example, when Expose Armor replaces Sunder Armor, the same slot switches to Expose Armor’s timer.
-
-For **Aura Tracking**, choose **Track Aura From → Any Caster + Equivalents** on either spell in a pair. Your existing settings stay unchanged until you opt in.
-
-- Sunder Armor and Expose Armor
-- Thunder Clap and Hurricane’s slow on the enemy
-- Frostbolt and Cone of Cold
-- Hamstring (rank 3 only) and Piercing Howl
-
-The timer, stacks, automatic name and icon follow the active debuff. Custom names and icons stay as you set them.
-
-### Fix
-
-- Removed an unwanted stack count from the centred Death Wish timer.
+- Added optional **Equivalent Debuffs** (Beta) on Buff icons and Tracking Bars, covering Sunder Armor / Expose Armor, Thunder Clap / Hurricane, Frostbolt / Cone of Cold and Hamstring (rank 3) / Piercing Howl.
+- Timers, stacks and automatic names and icons now follow the active equivalent debuff; custom names and icons are preserved.
+- Fixed an unwanted stack count on the centred Death Wish timer.
 
 ## 1.0.1
 
-### Group buffs
-
-Improved tracking for Battle Shout, Prayer of Fortitude and Gift of the Wild. If `/cdmdebuffs` lists one of these buffs as a target effect, select **Any Caster** again for that spell.
-
-### Display & tracking fixes
-
-- With **Automatic Layout**, Buff icons now close gaps when a shared debuff expires or you switch targets.
-- Centred bars no longer flicker or shift sideways when timers such as Reckless Swings appear or expire.
-- Improved tracking for linked spell variants on Tracking Bars and fixed lingering glows.
-- Tracking Bar commands now respect the lock while you edit specialisation overrides.
+- Improved shared tracking for Battle Shout, Prayer of Fortitude and Gift of the Wild.
+- Fixed gaps between Buff icons when shared debuffs expire or targets change.
+- Fixed flicker and sideways shifts on centred Buff rows.
+- Improved tracking for linked spell variants and fixed lingering glows.
+- Fixed Tracking Bar command locking during specialisation overrides.
 
 ## 1.0.0
 
-The first release of Shared Debuffs for WoW Forever lets you track buffs on yourself and debuffs on your target, even when another player casts them.
-
-- For **Aura Tracking**, choose **Track Aura From → Any Caster** on a supported Buff icon or Tracking Bar. Sharing starts off and you can enable it spell by spell.
-- See the remaining time and stack count for the active effect.
-- Use individual Tracking Bars or group them so active bars close gaps as effects expire.
-- Choose **Automatic Layout** to close gaps or **Fixed Layout** to keep Buff icons in place.
+- Initial release for WoW Forever.
+- Added opt-in tracking of buffs and debuffs from other players on supported EUI CDM Buff icons and Tracking Bars.
+- Added shared duration and stack displays.
+- Added individual and grouped Tracking Bars, with automatic and fixed Buff icon layouts.
